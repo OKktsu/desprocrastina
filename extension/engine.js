@@ -1,0 +1,57 @@
+// Mesmas regras do app Android (core/GuardEngine.kt), em funções puras.
+//
+// - Abrir rede monitorada → pergunta.
+// - "Terminei" → libera aquele site por graceMinutes.
+// - "Estou procrastinando" → bloqueia TODAS as redes monitoradas por blockMinutes.
+(function (root) {
+  const MIN = 60000;
+
+  function defaults() {
+    const enabled = {};
+    for (const s of root.Desprocrastina.SITES) enabled[s.id] = s.defaultOn;
+    return { blockMinutes: 5, graceMinutes: 10, enabled, blockedUntil: 0, allowedUntil: {} };
+  }
+
+  /** Completa o que veio do chrome.storage com os valores padrão. */
+  function normalize(raw) {
+    const d = defaults();
+    raw = raw || {};
+    return {
+      blockMinutes: Number(raw.blockMinutes) > 0 ? Number(raw.blockMinutes) : d.blockMinutes,
+      graceMinutes: Number(raw.graceMinutes) > 0 ? Number(raw.graceMinutes) : d.graceMinutes,
+      enabled: Object.assign(d.enabled, raw.enabled || {}),
+      blockedUntil: Number(raw.blockedUntil) || 0,
+      allowedUntil: Object.assign({}, raw.allowedUntil || {}),
+    };
+  }
+
+  /** → { type: 'ignore' } | { type: 'prompt' } | { type: 'blocked', until, remainingMs } */
+  function decide(state, siteId, now) {
+    if (!state.enabled[siteId]) return { type: 'ignore' };
+    if (now < state.blockedUntil) {
+      return { type: 'blocked', until: state.blockedUntil, remainingMs: state.blockedUntil - now };
+    }
+    if (now < (state.allowedUntil[siteId] || 0)) return { type: 'ignore' };
+    return { type: 'prompt' };
+  }
+
+  function finished(state, siteId, now) {
+    const allowedUntil = Object.assign({}, state.allowedUntil, { [siteId]: now + state.graceMinutes * MIN });
+    return Object.assign({}, state, { allowedUntil });
+  }
+
+  function procrastinating(state, now) {
+    return Object.assign({}, state, { blockedUntil: now + state.blockMinutes * MIN, allowedUntil: {} });
+  }
+
+  function formatRemaining(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  const api = { defaults, normalize, decide, finished, procrastinating, formatRemaining };
+  root.Desprocrastina = Object.assign(root.Desprocrastina || {}, api);
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof self !== 'undefined' ? self : globalThis);

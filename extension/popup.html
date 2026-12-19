@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: system-ui, sans-serif; width: 280px; margin: 12px; }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    h2 { font-size: 13px; margin: 14px 0 6px; color: #555; text-transform: uppercase; letter-spacing: .04em; }
+    #status { padding: 8px 10px; border-radius: 8px; background: #e8f5e9; }
+    #status.blocked { background: #ffebee; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chips button { padding: 5px 10px; border: 1px solid #aaa; border-radius: 14px; background: #fff; cursor: pointer; }
+    .chips button.on { background: #1976d2; color: #fff; border-color: #1976d2; }
+    label { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; }
+  </style>
+</head>
+<body>
+  <h1>desprocrastina</h1>
+  <div id="status"></div>
+  <h2>Tempo de bloqueio</h2>
+  <div class="chips" id="minutes"></div>
+  <h2>Redes monitoradas</h2>
+  <div id="sites"></div>
+  <script src="sites.js"></script>
+  <script src="engine.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

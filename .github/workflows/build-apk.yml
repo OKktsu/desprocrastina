@@ -21,6 +21,10 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Testes da extensão
+        run: node --test extension/test/*.test.js
+      - name: Empacotar a extensão do Chrome
+        run: (cd extension && zip -r -q ../desprocrastina-chrome.zip . -x 'test/*')
       - name: Testes e APK debug
         run: ./gradlew :core:test :app:assembleDebug
       - name: Publicar na página de Releases
@@ -29,8 +33,8 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk desprocrastina.apk
           gh release delete apk-latest --cleanup-tag --yes || true
-          gh release create apk-latest desprocrastina.apk \
+          gh release create apk-latest desprocrastina.apk desprocrastina-chrome.zip \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "APK mais recente" \
+            --title "Downloads mais recentes (APK + extensão)" \
             --notes "Gerado automaticamente do commit $GITHUB_SHA ($GITHUB_REF_NAME)."
