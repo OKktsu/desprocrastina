@@ -1,0 +1,54 @@
+package app.desprocrastina
+
+import android.content.Context
+import app.desprocrastina.core.GuardEngine
+import app.desprocrastina.core.GuardStore
+import app.desprocrastina.core.KNOWN_APPS
+
+/** Configuração e estado persistidos em SharedPreferences. */
+class Prefs(context: Context) : GuardStore {
+    private val sp = context.applicationContext.getSharedPreferences("desprocrastina", Context.MODE_PRIVATE)
+
+    var monitored: Set<String>
+        get() = sp.getStringSet(KEY_MONITORED, null)
+            ?: KNOWN_APPS.filter { it.defaultOn }.map { it.pkg }.toSet()
+        set(value) = sp.edit().putStringSet(KEY_MONITORED, value).apply()
+
+    var blockMinutes: Int
+        get() = sp.getInt(KEY_BLOCK_MIN, 5)
+        set(value) = sp.edit().putInt(KEY_BLOCK_MIN, value).apply()
+
+    var graceMinutes: Int
+        get() = sp.getInt(KEY_GRACE_MIN, 10)
+        set(value) = sp.edit().putInt(KEY_GRACE_MIN, value).apply()
+
+    override var blockedUntil: Long
+        get() = sp.getLong(KEY_BLOCKED_UNTIL, 0L)
+        set(value) = sp.edit().putLong(KEY_BLOCKED_UNTIL, value).apply()
+
+    override fun allowedUntil(pkg: String) = sp.getLong(ALLOWED_PREFIX + pkg, 0L)
+    override fun setAllowedUntil(pkg: String, until: Long) {
+        sp.edit().putLong(ALLOWED_PREFIX + pkg, until).apply()
+    }
+    override fun clearAllowed() {
+        val ed = sp.edit()
+        sp.all.keys.filter { it.startsWith(ALLOWED_PREFIX) }.forEach(ed::remove)
+        ed.apply()
+    }
+
+    /** As lambdas leem as prefs a cada chamada, então mudanças na tela de configuração valem na hora. */
+    fun engine() = GuardEngine(
+        store = this,
+        monitored = { monitored },
+        blockMs = { blockMinutes * 60_000L },
+        graceMs = { graceMinutes * 60_000L },
+    )
+
+    private companion object {
+        const val KEY_MONITORED = "monitored"
+        const val KEY_BLOCK_MIN = "block_minutes"
+        const val KEY_GRACE_MIN = "grace_minutes"
+        const val KEY_BLOCKED_UNTIL = "blocked_until"
+        const val ALLOWED_PREFIX = "allowed_until:"
+    }
+}

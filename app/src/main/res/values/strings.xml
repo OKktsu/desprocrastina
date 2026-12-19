@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">desprocrastina</string>
+    <string name="service_description">Detecta quando você abre uma rede social e pergunta se você terminou sua atividade. Não lê o conteúdo da tela.</string>
+</resources>
