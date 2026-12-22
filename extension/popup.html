@@ -3,8 +3,15 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { font-family: system-ui, sans-serif; width: 268px; margin: 0; padding: 16px;
-      background: var(--bg); color: var(--text); }
+    /* Largura fixa e nada de rolagem horizontal: só a vertical, quando não couber. */
+    html { overflow-x: hidden; background: var(--bg); }
+    body { font-family: system-ui, sans-serif; width: 290px; margin: 0; padding: 16px; box-sizing: border-box;
+      background: var(--bg); color: var(--text); overflow-wrap: anywhere; }
+    ::-webkit-scrollbar { width: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px;
+      border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
     h1 { font-size: 18px; margin: 0 0 12px; font-family: var(--title-font); }
     h2 { font-size: 12px; font-weight: 600; margin: 14px 0 8px; color: var(--muted); }
     #status { padding: 10px 12px; border-radius: 12px; background: var(--surface); color: var(--primary); }

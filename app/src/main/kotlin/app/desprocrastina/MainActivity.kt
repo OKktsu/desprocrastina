@@ -34,8 +34,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.desprocrastina.core.KNOWN_APPS
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,6 +96,7 @@ private fun isServiceEnabled(context: android.content.Context): Boolean {
     return enabled.split(':').any { it.equals(me, ignoreCase = true) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
     val context = LocalContext.current
@@ -145,7 +146,7 @@ private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
         }
         item { Text("Tempo de bloqueio", style = MaterialTheme.typography.titleMedium) }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1, 5, 10, 15, 30).forEach { m ->
                     FilterChip(
                         selected = blockMin == m,
@@ -158,7 +159,7 @@ private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
         }
         item { Text("Tema", style = MaterialTheme.typography.titleMedium) }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 THEMES.forEach { t ->
                     FilterChip(
                         selected = theme.id == t.id,
