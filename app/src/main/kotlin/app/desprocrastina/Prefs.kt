@@ -22,6 +22,10 @@ class Prefs(context: Context) : GuardStore {
         get() = sp.getInt(KEY_GRACE_MIN, 10)
         set(value) = sp.edit().putInt(KEY_GRACE_MIN, value).apply()
 
+    var themeId: String
+        get() = sp.getString(KEY_THEME, null) ?: "escuro"
+        set(value) = sp.edit().putString(KEY_THEME, value).apply()
+
     override var blockedUntil: Long
         get() = sp.getLong(KEY_BLOCKED_UNTIL, 0L)
         set(value) = sp.edit().putLong(KEY_BLOCKED_UNTIL, value).apply()
@@ -45,6 +49,7 @@ class Prefs(context: Context) : GuardStore {
     )
 
     private companion object {
+        const val KEY_THEME = "theme"
         const val KEY_MONITORED = "monitored"
         const val KEY_BLOCK_MIN = "block_minutes"
         const val KEY_GRACE_MIN = "grace_minutes"

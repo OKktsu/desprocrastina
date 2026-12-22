@@ -1,23 +1,23 @@
 package app.desprocrastina
 
 import android.accessibilityservice.AccessibilityService
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
-import android.view.Gravity
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import app.desprocrastina.core.Decision
 import app.desprocrastina.core.GuardEngine
+import app.desprocrastina.core.themeById
 
 /**
  * Detecta qual app veio pra frente (só o nome do pacote; não lê o conteúdo da tela)
- * e mostra o pop-up por cima dele. Como é um overlay de acessibilidade,
+ * e mostra o pop-up ou o bloqueio por cima dele. Como é um overlay de acessibilidade,
  * não precisa da permissão "Exibir sobre outros apps".
  */
 class GuardService : AccessibilityService() {
@@ -26,6 +26,16 @@ class GuardService : AccessibilityService() {
     private lateinit var wm: WindowManager
     private var overlay: View? = null
     private var overlayPkg: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var tick: Runnable? = null
+
+    // Pedir o foco de áudio faz o vídeo por trás do overlay pausar.
+    private val audioFocus by lazy {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+            .build()
+    }
+    private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
 
     override fun onServiceConnected() {
         prefs = Prefs(this)
@@ -41,14 +51,14 @@ class GuardService : AccessibilityService() {
         if (event.className?.toString()?.contains("InputMethod") == true) return
 
         removeOverlay()
+        handle(pkg)
+    }
+
+    private fun handle(pkg: String) {
         when (val d = engine.onAppOpened(pkg)) {
             Decision.Ignore -> Unit
             Decision.Prompt -> showPrompt(pkg)
-            is Decision.Blocked -> {
-                performGlobalAction(GLOBAL_ACTION_HOME)
-                val min = (d.remainingMs + 59_999) / 60_000
-                Toast.makeText(this, "Bloqueado por mais $min min. Volte pra atividade 💪", Toast.LENGTH_LONG).show()
-            }
+            is Decision.Blocked -> showBlocked(pkg, System.currentTimeMillis() + d.remainingMs)
         }
     }
 
@@ -60,54 +70,47 @@ class GuardService : AccessibilityService() {
     }
 
     private fun showPrompt(pkg: String) {
-        val dp = resources.displayMetrics.density
-        fun px(v: Int) = (v * dp).toInt()
-
-        fun button(text: String, bg: Int, fg: Int, onClick: () -> Unit) = Button(this).apply {
-            this.text = text
-            isAllCaps = false
-            textSize = 17f
-            setTextColor(fg)
-            setBackgroundColor(bg)
-            setPadding(px(16), px(16), px(16), px(16))
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { topMargin = px(14) }
-            setOnClickListener { onClick() }
-        }
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#F2111111"))
-            setPadding(px(32), px(32), px(32), px(32))
-            // Engole toques pra não vazarem pro app de baixo.
-            isClickable = true
-            addView(TextView(context).apply {
-                text = "Você terminou sua atividade?"
-                textSize = 26f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-            })
-            addView(TextView(context).apply {
-                text = "Seja sincero: abrir isso agora é descanso merecido ou fuga?"
-                textSize = 15f
-                setTextColor(Color.parseColor("#BBBBBB"))
-                gravity = Gravity.CENTER
-                setPadding(0, px(8), 0, px(20))
-            })
-            addView(button("Sim, terminei", Color.parseColor("#2E7D32"), Color.WHITE) {
+        val view = promptScreen(
+            themeById(prefs.themeId),
+            onFinished = {
                 engine.answerFinished(pkg)
                 removeOverlay()
-            })
-            addView(button("Estou procrastinando", Color.parseColor("#C62828"), Color.WHITE) {
+            },
+            onProcrastinating = {
                 val ms = engine.answerProcrastinating()
                 removeOverlay()
-                performGlobalAction(GLOBAL_ACTION_HOME)
-                Toast.makeText(context, "Bloqueado por ${ms / 60_000} min. Bora voltar pra atividade!", Toast.LENGTH_LONG).show()
-            })
-        }
+                showBlocked(pkg, System.currentTimeMillis() + ms)
+            },
+        )
+        show(pkg, view)
+    }
 
+    private fun showBlocked(pkg: String, until: Long) {
+        val total = (prefs.blockMinutes * 60_000L).coerceAtLeast(1L)
+        val screen = blockedScreen(themeById(prefs.themeId), prefs.blockMinutes) {
+            removeOverlay()
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+        show(pkg, screen.view)
+        val update = object : Runnable {
+            override fun run() {
+                val left = until - System.currentTimeMillis()
+                if (left <= 0) {
+                    removeOverlay()
+                    handle(pkg) // acabou o bloqueio e a pessoa ainda está aqui: volta a perguntar
+                    return
+                }
+                val secs = (left + 999) / 1000
+                screen.ring.label = "%d:%02d".format(secs / 60, secs % 60)
+                screen.ring.fraction = (left.toFloat() / total).coerceAtMost(1f)
+                handler.postDelayed(this, 500)
+            }
+        }
+        tick = update
+        update.run()
+    }
+
+    private fun show(pkg: String, view: View) {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -115,12 +118,19 @@ class GuardService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         )
-        wm.addView(root, params)
-        overlay = root
-        overlayPkg = pkg
+        runCatching { wm.addView(view, params) }
+            .onSuccess {
+                overlay = view
+                overlayPkg = pkg
+                audio.requestAudioFocus(audioFocus)
+            }
+            .onFailure { Toast.makeText(this, "desprocrastina: não consegui mostrar o aviso", Toast.LENGTH_LONG).show() }
     }
 
     private fun removeOverlay() {
+        tick?.let(handler::removeCallbacks)
+        tick = null
+        if (overlay != null) audio.abandonAudioFocusRequest(audioFocus)
         overlay?.let { runCatching { wm.removeView(it) } }
         overlay = null
         overlayPkg = null

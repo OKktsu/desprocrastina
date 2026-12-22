@@ -33,13 +33,62 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.desprocrastina.core.KNOWN_APPS
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.core.view.WindowCompat
+import app.desprocrastina.core.THEMES
+import app.desprocrastina.core.Theme
+import app.desprocrastina.core.themeById
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Home() } }
+        setContent {
+            val prefs = remember { Prefs(this) }
+            var theme by remember { mutableStateOf(themeById(prefs.themeId)) }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !theme.dark
+                    isAppearanceLightNavigationBars = !theme.dark
+                }
+            }
+            MaterialTheme(colorScheme = theme.colorScheme()) {
+                Surface(Modifier.fillMaxSize()) {
+                    Home(theme) { theme = it; prefs.themeId = it.id }
+                }
+            }
+        }
     }
 }
+
+private fun String.toColor() = Color(android.graphics.Color.parseColor(this))
+
+private fun Theme.colorScheme() = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    primary = primary.toColor(), onPrimary = onPrimary.toColor(),
+    secondaryContainer = primary.toColor(), onSecondaryContainer = onPrimary.toColor(),
+    background = bg.toColor(), onBackground = text.toColor(),
+    surface = bg.toColor(), onSurface = text.toColor(),
+    surfaceVariant = surface.toColor(), onSurfaceVariant = muted.toColor(),
+    surfaceContainerHighest = surface.toColor(),
+    outline = line.toColor(), outlineVariant = line.toColor(),
+    error = alert.toColor(),
+)
 
 private fun isServiceEnabled(context: android.content.Context): Boolean {
     val me = ComponentName(context, GuardService::class.java).flattenToString()
@@ -48,7 +97,7 @@ private fun isServiceEnabled(context: android.content.Context): Boolean {
 }
 
 @Composable
-private fun Home() {
+private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     var serviceOn by remember { mutableStateOf(isServiceEnabled(context)) }
@@ -64,14 +113,27 @@ private fun Home() {
     }
 
     LazyColumn(
-        modifier = Modifier.padding(20.dp),
+        modifier = Modifier.safeDrawingPadding().padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text("desprocrastina", style = MaterialTheme.typography.headlineMedium) }
         item {
-            Card(Modifier.fillMaxWidth()) {
+            Text(
+                "desprocrastina",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                fontFamily = if (theme.serifTitles) FontFamily.Serif else FontFamily.Default,
+            )
+        }
+        item {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.surface.toColor())) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (serviceOn) "✅ Ativo" else "⚠️ Desligado", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (serviceOn) "Ativo" else "Desligado",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (serviceOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                    if (serviceOn) Text("Vou perguntar quando você abrir uma rede.")
                     if (!serviceOn) {
                         Text("Ative \"desprocrastina\" em Acessibilidade para eu saber quando você abre uma rede social. Só leio o nome do app, nunca o conteúdo da tela.")
                         Button(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
@@ -83,12 +145,29 @@ private fun Home() {
         }
         item { Text("Tempo de bloqueio", style = MaterialTheme.typography.titleMedium) }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1, 5, 10, 15, 30).forEach { m ->
                     FilterChip(
                         selected = blockMin == m,
                         onClick = { blockMin = m; prefs.blockMinutes = m },
                         label = { Text("$m min") },
+                        shape = RoundedCornerShape(theme.chipRadius.dp),
+                    )
+                }
+            }
+        }
+        item { Text("Tema", style = MaterialTheme.typography.titleMedium) }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                THEMES.forEach { t ->
+                    FilterChip(
+                        selected = theme.id == t.id,
+                        onClick = { onTheme(t) },
+                        label = { Text(t.label) },
+                        shape = RoundedCornerShape(theme.chipRadius.dp),
+                        leadingIcon = {
+                            Box(Modifier.size(14.dp).background(t.primary.toColor(), CircleShape))
+                        },
                     )
                 }
             }

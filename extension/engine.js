@@ -9,7 +9,7 @@
   function defaults() {
     const enabled = {};
     for (const s of root.Desprocrastina.SITES) enabled[s.id] = s.defaultOn;
-    return { blockMinutes: 5, graceMinutes: 10, enabled, blockedUntil: 0, allowedUntil: {} };
+    return { theme: 'escuro', blockMinutes: 5, graceMinutes: 10, enabled, blockedUntil: 0, allowedUntil: {} };
   }
 
   /** Completa o que veio do chrome.storage com os valores padrão. */
@@ -17,6 +17,7 @@
     const d = defaults();
     raw = raw || {};
     return {
+      theme: root.Desprocrastina.themeById(raw.theme).id,
       blockMinutes: Number(raw.blockMinutes) > 0 ? Number(raw.blockMinutes) : d.blockMinutes,
       graceMinutes: Number(raw.graceMinutes) > 0 ? Number(raw.graceMinutes) : d.graceMinutes,
       enabled: Object.assign(d.enabled, raw.enabled || {}),

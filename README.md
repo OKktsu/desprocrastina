@@ -16,6 +16,12 @@ Se a resposta for "estou procrastinando", bloqueia todas as redes monitoradas po
    (Em Android 13+, apps instalados fora da Play Store pedem antes: Info do app → ⋮ → "Permitir configurações restritas".)
 3. Abra o TikTok/Instagram e responda ao pop-up.
 
+## Temas
+
+Escuro, Menta, Areia e Índigo, escolhidos na tela do app e na janela do ícone da extensão (cada um guarda a sua escolha).
+As cores ficam em `core/.../Themes.kt` e `extension/themes.js`; mantenha os dois iguais.
+Design: https://www.figma.com/design/I4uvYVbaEz6I6CrNGKtF5m
+
 ## Privacidade
 
 Tudo local. O serviço só lê o nome do pacote do app em primeiro plano; `canRetrieveWindowContent=false`.

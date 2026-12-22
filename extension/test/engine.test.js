@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const D = require('../sites.js');
-Object.assign(globalThis, { Desprocrastina: D }); // engine.js lê as SITES daqui
+const T = require('../themes.js');
+Object.assign(globalThis, { Desprocrastina: Object.assign({}, D, T) }); // engine.js lê SITES e temas daqui
 const E = require('../engine.js');
 
 const MIN = 60000;
@@ -39,4 +40,12 @@ test('normalize ignora lixo e formata contagem', () => {
   assert.equal(E.normalize({ blockMinutes: 'abc' }).blockMinutes, 5);
   assert.equal(E.formatRemaining(4 * MIN + 1), '4:01');
   assert.equal(E.formatRemaining(0), '0:00');
+});
+
+test('tema desconhecido cai no escuro; os quatro temas definem as mesmas variáveis', () => {
+  assert.equal(E.normalize({ theme: 'areia' }).theme, 'areia');
+  assert.equal(E.normalize({ theme: 'rosa' }).theme, 'escuro');
+  assert.equal(T.THEMES.length, 4);
+  const keys = T.THEMES.map((t) => T.themeVars(t).map(([k, v]) => (assert.ok(v), k)).join());
+  assert.equal(new Set(keys).size, 1);
 });
