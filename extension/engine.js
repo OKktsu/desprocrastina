@@ -24,6 +24,7 @@
       enabled: Object.assign(d.enabled, Object.fromEntries((raw.customSites || []).map((h) => ['c:' + h, true])), raw.enabled || {}),
       customSites: Array.isArray(raw.customSites) ? raw.customSites : [],
       blockedUntil: Number(raw.blockedUntil) || 0,
+      pomodoroStartedAt: Number(raw.pomodoroStartedAt) || 0,
       allowedUntil: Object.assign({}, raw.allowedUntil || {}),
     };
   }
@@ -31,9 +32,15 @@
   /** → { type: 'ignore' } | { type: 'prompt' } | { type: 'blocked', until, remainingMs } */
   function decide(state, siteId, now) {
     if (!state.enabled[siteId]) return { type: 'ignore' };
+    // Pomodoro: no foco bloqueia; na pausa libera sem perguntar.
+    const pomodoro = root.Desprocrastina.pomodoroAt(state.pomodoroStartedAt, now);
+    if (pomodoro && pomodoro.phase.id === 'focus') {
+      return { type: 'blocked', until: pomodoro.endsAt, remainingMs: pomodoro.endsAt - now, focus: true };
+    }
     if (now < state.blockedUntil) {
       return { type: 'blocked', until: state.blockedUntil, remainingMs: state.blockedUntil - now };
     }
+    if (pomodoro) return { type: 'ignore' };
     if (now < (state.allowedUntil[siteId] || 0)) return { type: 'ignore' };
     return { type: 'prompt' };
   }

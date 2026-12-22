@@ -1,6 +1,7 @@
 package app.desprocrastina
 
 import android.content.Context
+import android.content.SharedPreferences
 import app.desprocrastina.core.GuardEngine
 import app.desprocrastina.core.GuardStore
 import app.desprocrastina.core.KNOWN_APPS
@@ -26,6 +27,17 @@ class Prefs(context: Context) : GuardStore {
         get() = sp.getString(KEY_THEME, null) ?: "escuro"
         set(value) = sp.edit().putString(KEY_THEME, value).apply()
 
+    override var pomodoroStartedAt: Long
+        get() = sp.getLong(KEY_POMODORO, 0L)
+        set(value) = sp.edit().putLong(KEY_POMODORO, value).apply()
+
+    /** Avisa quando o Pomodoro liga ou desliga. Guarde a referência devolvida. */
+    fun onPomodoroChange(action: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == KEY_POMODORO) action() }
+        sp.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
     override var blockedUntil: Long
         get() = sp.getLong(KEY_BLOCKED_UNTIL, 0L)
         set(value) = sp.edit().putLong(KEY_BLOCKED_UNTIL, value).apply()
@@ -50,6 +62,7 @@ class Prefs(context: Context) : GuardStore {
 
     private companion object {
         const val KEY_THEME = "theme"
+        const val KEY_POMODORO = "pomodoro_started_at"
         const val KEY_MONITORED = "monitored"
         const val KEY_BLOCK_MIN = "block_minutes"
         const val KEY_GRACE_MIN = "grace_minutes"

@@ -164,11 +164,11 @@ fun Context.promptScreen(theme: Theme, onFinished: () -> Unit, onProcrastinating
 /** Tela de bloqueio; quem a usa atualiza o `ring` a cada segundo. */
 class BlockedScreen(val view: View, val ring: RingView, val message: TextView)
 
-fun Context.blockedScreen(theme: Theme, minutes: Int, onHome: () -> Unit): BlockedScreen {
+fun Context.blockedScreen(theme: Theme, title: String, onHome: () -> Unit): BlockedScreen {
     val ring = RingView(this, theme, 0.05f).apply { label = "" }
     val message = messageCard(theme)
     val root = screen(theme).apply {
-        addView(label(theme, "Pausa de $minutes ${if (minutes == 1) "minuto" else "minutos"}", 26f, theme.text, title = true))
+        addView(label(theme, title, 26f, theme.text, title = true))
         addView(ring, LinearLayout.LayoutParams(px(200), px(200)).apply { topMargin = px(16); bottomMargin = px(16) })
         addView(message)
         addView(button(theme, "Ir para o início", theme.primary, false, onHome))

@@ -5,6 +5,9 @@ interface GuardStore {
     /** Instante (epoch ms) até o qual todas as redes sociais ficam bloqueadas. 0 = sem bloqueio. */
     var blockedUntil: Long
 
+    /** Início do Pomodoro em andamento. 0 = desligado. */
+    var pomodoroStartedAt: Long
+
     fun allowedUntil(pkg: String): Long
     fun setAllowedUntil(pkg: String, until: Long)
     fun clearAllowed()
@@ -18,13 +21,14 @@ sealed interface Decision {
     data object Prompt : Decision
 
     /** Bloqueado: fechar o app. */
-    data class Blocked(val remainingMs: Long) : Decision
+    data class Blocked(val remainingMs: Long, val focus: Boolean = false) : Decision
 }
 
 /**
  * Regras do desprocrastina, sem nenhuma dependência de Android (e portanto testáveis na JVM).
  *
  * - Abrir app monitorado → pergunta.
+ * - Pomodoro: no foco bloqueia; na pausa libera sem perguntar.
  * - "Terminei" → libera esse app por [graceMs] (pra não perguntar a cada troca de tela).
  * - "Estou procrastinando" → bloqueia TODOS os apps monitorados por [blockMs]
  *   (senão era só trocar do TikTok pro Instagram).
@@ -39,8 +43,11 @@ class GuardEngine(
     fun onAppOpened(pkg: String): Decision {
         if (pkg !in monitored()) return Decision.Ignore
         val now = clock()
+        val pomodoro = Pomodoro.at(store.pomodoroStartedAt, now)
+        if (pomodoro?.phase == PomodoroPhase.FOCUS) return Decision.Blocked(pomodoro.endsAt - now, focus = true)
         val blockedUntil = store.blockedUntil
         if (now < blockedUntil) return Decision.Blocked(blockedUntil - now)
+        if (pomodoro != null) return Decision.Ignore
         return if (now < store.allowedUntil(pkg)) Decision.Ignore else Decision.Prompt
     }
 

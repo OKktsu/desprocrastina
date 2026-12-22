@@ -13,6 +13,8 @@
   let host = null;
   let countdownEl = null;
   let blockedUntil = 0;
+  let blockedFocus = false;
+  let phaseTimer = null;
   let ticker = null;
   let mediaTimer = null;
   let ringEl = null;
@@ -209,14 +211,15 @@
     mode = 'prompt';
   }
 
-  function showBlocked(until) {
+  function showBlocked(until, focus = false) {
     blockedUntil = until;
-    if (mode === 'blocked' && host) return; // já na tela; o relógio lê blockedUntil atualizado
+    if (mode === 'blocked' && host && blockedFocus === focus) return;
+    blockedFocus = focus; // já na tela; o relógio lê blockedUntil atualizado
     const counter = ring(200, 10, true);
     const minutes = themeState ? themeState.blockMinutes : 5;
     const message = messageCard();
     mount([
-      el('h1', null, `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`),
+      el('h1', null, focus ? 'Foco do Pomodoro' : `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`),
       counter.svg,
       message,
     ]);
@@ -234,7 +237,7 @@
       const left = blockedUntil - Date.now();
       if (left <= 0) { check(); return; }
       countdownEl.textContent = D.formatRemaining(left);
-      ringEl.setFraction(left / ((themeState ? themeState.blockMinutes : 5) * 60000));
+      ringEl.setFraction(left / ((focus ? D.PHASES.focus.minutes : minutes) * 60000));
     };
     update();
     ticker = setInterval(update, 250);
@@ -245,7 +248,11 @@
     applyTheme(state);
     monitored = !!state.enabled[site.id];
     const d = D.decide(state, site.id, Date.now());
-    if (d.type === 'blocked') return showBlocked(d.until);
+    // A próxima fase do Pomodoro muda o que vale nesta aba.
+    clearTimeout(phaseTimer);
+    const pomodoro = D.pomodoroAt(state.pomodoroStartedAt, Date.now());
+    if (pomodoro) phaseTimer = setTimeout(check, pomodoro.endsAt - Date.now() + 500);
+    if (d.type === 'blocked') return showBlocked(d.until, d.focus);
     if (d.type === 'prompt') { if (mode !== 'prompt') showPrompt(); return; }
     mode = 'ignore';
     unmount();

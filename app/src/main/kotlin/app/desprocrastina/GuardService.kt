@@ -1,6 +1,7 @@
 package app.desprocrastina
 
 import android.accessibilityservice.AccessibilityService
+import android.content.SharedPreferences
 import android.graphics.PixelFormat
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -14,6 +15,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import app.desprocrastina.core.Decision
 import app.desprocrastina.core.GuardEngine
+import app.desprocrastina.core.Pomodoro
+import app.desprocrastina.core.PomodoroPhase
 import app.desprocrastina.core.themeById
 import kotlin.concurrent.thread
 
@@ -33,6 +36,13 @@ class GuardService : AccessibilityService() {
     private lateinit var stats: StatsStore
     private var shownAt = 0L
     private var refreshedAt = 0L
+    private var currentPkg: String? = null
+    private var pomodoroListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    // Se a pausa acabar com a rede aberta, nenhum evento chega: conferimos na hora da troca.
+    private val nextPhase = Runnable {
+        currentPkg?.let { if (overlay == null) handle(it) }
+        watchPomodoro()
+    }
 
     // Pedir o foco de áudio faz o vídeo por trás do overlay pausar.
     private val audioFocus by lazy {
@@ -46,6 +56,8 @@ class GuardService : AccessibilityService() {
         prefs = Prefs(this)
         engine = prefs.engine()
         stats = StatsStore(this)
+        pomodoroListener = prefs.onPomodoroChange(::watchPomodoro)
+        watchPomodoro()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
     }
 
@@ -58,14 +70,22 @@ class GuardService : AccessibilityService() {
         refreshStats()
 
         removeOverlay()
+        currentPkg = pkg
         handle(pkg)
+    }
+
+    private fun watchPomodoro() {
+        handler.removeCallbacks(nextPhase)
+        val now = System.currentTimeMillis()
+        val phase = Pomodoro.at(prefs.pomodoroStartedAt, now) ?: return
+        handler.postDelayed(nextPhase, phase.endsAt - now + 500)
     }
 
     private fun handle(pkg: String) {
         when (val d = engine.onAppOpened(pkg)) {
             Decision.Ignore -> Unit
             Decision.Prompt -> showPrompt(pkg)
-            is Decision.Blocked -> showBlocked(pkg, System.currentTimeMillis() + d.remainingMs)
+            is Decision.Blocked -> showBlocked(pkg, System.currentTimeMillis() + d.remainingMs, d.focus)
         }
     }
 
@@ -82,6 +102,7 @@ class GuardService : AccessibilityService() {
 
     override fun onDestroy() {
         removeOverlay()
+        handler.removeCallbacks(nextPhase)
         super.onDestroy()
     }
 
@@ -97,15 +118,17 @@ class GuardService : AccessibilityService() {
                 val ms = engine.answerProcrastinating()
                 stats.recordAnswer(finished = false)
                 removeOverlay()
-                showBlocked(pkg, System.currentTimeMillis() + ms)
+                showBlocked(pkg, System.currentTimeMillis() + ms, focus = false)
             },
         )
         show(pkg, view)
     }
 
-    private fun showBlocked(pkg: String, until: Long) {
-        val total = (prefs.blockMinutes * 60_000L).coerceAtLeast(1L)
-        val screen = blockedScreen(themeById(prefs.themeId), prefs.blockMinutes) {
+    private fun showBlocked(pkg: String, until: Long, focus: Boolean) {
+        val minutes = prefs.blockMinutes
+        val total = if (focus) PomodoroPhase.FOCUS.millis else (minutes * 60_000L).coerceAtLeast(1L)
+        val title = if (focus) "Foco do Pomodoro" else "Pausa de $minutes ${if (minutes == 1) "minuto" else "minutos"}"
+        val screen = blockedScreen(themeById(prefs.themeId), title) {
             removeOverlay()
             performGlobalAction(GLOBAL_ACTION_HOME)
         }

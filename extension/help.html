@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>desprocrastina · ajuda</title>
+  <style>
+    html { overflow-x: hidden; background: var(--bg); }
+    body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 620px; padding: 32px 20px; color: var(--text);
+      box-sizing: border-box; }
+    ::-webkit-scrollbar { width: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px;
+      border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+    h1 { font-family: var(--title-font); font-size: 26px; margin: 0 0 8px; }
+    h2 { font-size: 16px; margin: 24px 0 10px; }
+    h3 { font-size: 15px; margin: 0 0 4px; }
+    p { margin: 0; }
+    .soft { color: var(--muted); }
+    .card { background: var(--surface); border-radius: min(var(--radius), 20px); padding: 18px; margin-bottom: 12px; }
+    .timer { text-align: center; padding: 24px; }
+    .timer svg { display: block; margin: 16px auto; max-width: 100%; }
+    .time { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; fill: var(--text); }
+    #instruction { min-height: 3em; margin-bottom: 14px; }
+    #toggle { padding: 13px 28px; border-radius: var(--radius); border: 2px solid var(--primary); cursor: pointer;
+      font: 600 16px system-ui, sans-serif; background: var(--primary); color: var(--on-primary); }
+    #toggle.stop { background: transparent; color: var(--primary); }
+  </style>
+</head>
+<body>
+  <section class="card timer">
+    <h1>Pomodoro</h1>
+    <p class="soft" id="phase"></p>
+    <svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">
+      <circle cx="110" cy="110" r="104" fill="none" stroke-width="12" style="stroke: var(--line)"/>
+      <circle id="arc" cx="110" cy="110" r="104" fill="none" stroke-width="12" style="stroke: var(--primary)"
+        transform="rotate(-90 110 110)"/>
+      <text id="time" class="time" x="50%" y="50%" text-anchor="middle" dominant-baseline="central"></text>
+    </svg>
+    <p id="instruction" aria-live="polite"></p>
+    <button id="toggle"></button>
+  </section>
+
+  <h2>Outros métodos</h2>
+  <div class="card"><h3>Regra dos 2 minutos</h3>
+    <p class="soft">Se a tarefa leva menos de 2 minutos, faça agora. Se leva mais, comece só pelos 2 primeiros.</p></div>
+  <div class="card"><h3>Só 5 minutos</h3>
+    <p class="soft">Combine consigo trabalhar 5 minutos e depois decidir se continua. O difícil é começar.</p></div>
+  <div class="card"><h3>Passos pequenos</h3>
+    <p class="soft">Quebre a tarefa até o próximo passo ficar óbvio: em vez de "fazer o relatório", "abrir o arquivo".</p></div>
+
+  <h2>Como parar de procrastinar</h2>
+  <div class="card"><h3>Em breve</h3><p class="soft">Vamos montar este conteúdo juntos.</p></div>
+
+  <script src="sites.js"></script>
+  <script src="themes.js"></script>
+  <script src="pomodoro.js"></script>
+  <script src="engine.js"></script>
+  <script src="help.js"></script>
+</body>
+</html>

@@ -1,9 +1,9 @@
 // Só cuida dos sites que a pessoa adicionou: registra o content script nos que ela autorizou.
 // (Os conhecidos já estão no manifest.)
-importScripts('sites.js');
+importScripts('sites.js', 'pomodoro.js');
 const D = self.Desprocrastina;
 const SCRIPT_ID = 'meus-sites';
-const FILES = ['sites.js', 'themes.js', 'messages.js', 'engine.js', 'stats.js', 'content.js'];
+const FILES = ['sites.js', 'themes.js', 'messages.js', 'pomodoro.js', 'engine.js', 'stats.js', 'content.js'];
 
 let queue = Promise.resolve();
 /** Em fila: dois eventos seguidos não podem registrar o mesmo script duas vezes. */
@@ -48,3 +48,31 @@ chrome.runtime.onStartup.addListener(sync);
 chrome.permissions.onAdded.addListener(sync);
 chrome.permissions.onRemoved.addListener(sync);
 chrome.storage.onChanged.addListener((changes) => { if (changes.customSites) sync(); });
+
+// ---- Pomodoro: avisa o que fazer a cada troca de fase ----
+function notify(title, message) {
+  chrome.notifications.create('pomodoro', { type: 'basic', iconUrl: 'icon.png', title, message, priority: 2 });
+}
+
+async function announce() {
+  const { pomodoroStartedAt } = await chrome.storage.local.get('pomodoroStartedAt');
+  await chrome.alarms.clear('pomodoro');
+  if (!pomodoroStartedAt) return;
+  const now = D.pomodoroAt(pomodoroStartedAt, Date.now());
+  if (!now) {
+    await chrome.storage.local.set({ pomodoroStartedAt: 0 });
+    notify('Ciclo completo', `Você fechou os ${D.ROUNDS} focos. Muito bem.`);
+    return;
+  }
+  notify(`${now.phase.title} · ${now.phase.minutes} min`, now.phase.instruction);
+  await chrome.alarms.create('pomodoro', { when: now.endsAt });
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === 'pomodoro') announce(); });
+chrome.runtime.onStartup.addListener(announce);
+chrome.storage.onChanged.addListener((changes) => {
+  const change = changes.pomodoroStartedAt;
+  if (!change) return;
+  if (change.newValue) announce();
+  else chrome.alarms.clear('pomodoro');
+});

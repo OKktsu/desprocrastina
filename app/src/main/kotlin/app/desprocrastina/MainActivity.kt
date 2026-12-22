@@ -76,12 +76,15 @@ class MainActivity : ComponentActivity() {
                     var tab by rememberSaveable { mutableStateOf(0) }
                     Column(Modifier.safeDrawingPadding()) {
                         TabRow(selectedTabIndex = tab) {
-                            listOf("Início", "Painel").forEachIndexed { i, name ->
+                            listOf("Início", "Painel", "Ajuda").forEachIndexed { i, name ->
                                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name) })
                             }
                         }
-                        if (tab == 0) Home(theme) { theme = it; prefs.themeId = it.id }
-                        else Dashboard(theme.chipRadius)
+                        when (tab) {
+                            0 -> Home(theme) { theme = it; prefs.themeId = it.id }
+                            1 -> Dashboard(theme.chipRadius)
+                            else -> Help()
+                        }
                     }
                 }
             }

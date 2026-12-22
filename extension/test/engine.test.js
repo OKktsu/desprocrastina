@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const D = require('../sites.js');
 const T = require('../themes.js');
 Object.assign(globalThis, { Desprocrastina: Object.assign({}, D, T) }); // engine.js lê SITES e temas daqui
+const P = require('../pomodoro.js');
+Object.assign(globalThis.Desprocrastina, P);
 const E = require('../engine.js');
 
 const MIN = 60000;
@@ -88,4 +90,16 @@ test('meus sites: entende o endereço digitado, casa subdomínios e começa liga
   assert.equal(E.decide(s, 'c:exemplo.com', NOW).type, 'prompt');
   assert.equal(E.decide(E.normalize({}), 'c:exemplo.com', NOW).type, 'ignore'); // removido
   assert.equal(D.siteLabel('c:exemplo.com'), 'exemplo.com');
+});
+
+test('pomodoro: foco bloqueia, pausa libera, ciclo termina sozinho', () => {
+  const s = E.normalize({ pomodoroStartedAt: NOW });
+  const focus = E.decide(s, 'tiktok', NOW + MIN);
+  assert.equal(focus.type, 'blocked');
+  assert.equal(focus.focus, true);
+  assert.equal(focus.remainingMs, 24 * MIN);
+  assert.equal(E.decide(s, 'tiktok', NOW + 26 * MIN).type, 'ignore');
+  assert.equal(E.decide(s, 'tiktok', NOW + 131 * MIN).type, 'prompt');
+  assert.equal(E.decide(s, 'youtube', NOW + MIN).type, 'ignore'); // não monitorado
+  assert.equal(P.pomodoroAt(NOW, NOW + 115 * MIN).phase.id, 'longBreak');
 });

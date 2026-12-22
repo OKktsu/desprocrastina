@@ -11,6 +11,12 @@ async function load() {
 }
 
 function renderStatus() {
+  const pomodoro = D.pomodoroAt(state.pomodoroStartedAt, Date.now());
+  if (pomodoro) {
+    statusEl.className = pomodoro.phase.id === 'focus' ? 'blocked' : '';
+    statusEl.textContent = `${pomodoro.phase.title} do Pomodoro: ${D.formatRemaining(pomodoro.endsAt - Date.now())}`;
+    return;
+  }
   const left = state.blockedUntil - Date.now();
   if (left > 0) {
     statusEl.className = 'blocked';

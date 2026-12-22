@@ -33,6 +33,12 @@ Tempo por app (celular, aba "Painel") e por site (Chrome, botão na janela do í
 você respondeu "terminei" ou "estou procrastinando". Só o que é monitorado; cada aparelho tem o seu, guardado localmente.
 No Android é preciso permitir "Acesso ao uso". O histórico acumula a partir da instalação (o sistema guarda poucos dias).
 
+## Pomodoro e ajuda
+
+Aba "Ajuda" no app e botão "Pomodoro e ajuda" na extensão. Um ciclo tem 4 focos de 25 min, pausas de 5 e uma de 15,
+e desliga sozinho no fim. Durante o foco as redes monitoradas ficam bloqueadas; na pausa, liberadas.
+A seção "Como parar de procrastinar" ainda está vazia.
+
 ## Privacidade
 
 Tudo local. O serviço só lê o nome do pacote do app em primeiro plano; `canRetrieveWindowContent=false`.

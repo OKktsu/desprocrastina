@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "desprocrastina",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Ao abrir uma rede social, pergunta se você terminou sua atividade. Se estiver procrastinando, bloqueia por alguns minutos.",
-  "permissions": ["storage", "scripting"],
+  "permissions": ["storage", "scripting", "alarms", "notifications"],
+  "icons": { "128": "icon.png" },
   "optional_host_permissions": ["*://*/*"],
   "background": { "service_worker": "background.js" },
   "action": { "default_title": "desprocrastina", "default_popup": "popup.html" },
@@ -23,7 +24,7 @@
         "*://*.pinterest.com/*",
         "*://*.youtube.com/*"
       ],
-      "js": ["sites.js", "themes.js", "messages.js", "engine.js", "stats.js", "content.js"],
+      "js": ["sites.js", "themes.js", "messages.js", "pomodoro.js", "engine.js", "stats.js", "content.js"],
       "run_at": "document_start"
     }
   ]
