@@ -24,25 +24,26 @@
   const CSS = `
     :host { all: initial; }
     .wrap { position: fixed; inset: 0; z-index: 2147483647; background: var(--bg); color: var(--text);
-      display: flex; flex-direction: column; align-items: center; overflow: hidden auto; padding: 32px 28px; box-sizing: border-box;
+      overflow: hidden auto; padding: clamp(24px, 3.5vw, 72px); box-sizing: border-box;
       font-family: 'Inter Tight', system-ui, sans-serif; animation: fade .22s ease-out both; }
-    .col { width: min(520px, 100%); min-height: 100%; display: flex; flex-direction: column; justify-content: safe center; }
-    .col > * { flex-shrink: 0; animation: rise .38s ease-out both; }
-    .col > :nth-child(2) { animation-delay: .07s; }
-    .col > :nth-child(3) { animation-delay: .14s; }
-    .col > :nth-child(4) { animation-delay: .21s; }
-    .col > :nth-child(5) { animation-delay: .28s; }
-    .col > :nth-child(6) { animation-delay: .35s; }
-    h1 { margin: 0 0 24px; font-size: clamp(48px, 10vw, 72px); font-weight: 800; line-height: .98; letter-spacing: -.03em; }
-    p { margin: 0; font-size: 18px; line-height: 1.5; }
-    .label { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
-    .clock { font-size: min(38vw, 26vh, 220px); font-weight: 300; line-height: .95; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .screen { width: 100%; min-height: 100%; display: flex; flex-direction: column; }
+    .cols { flex: 1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(32px, 7vw, 160px); align-items: center; }
+    .side { display: flex; flex-direction: column; min-width: 0; }
+    .side > * { flex-shrink: 0; animation: rise .38s ease-out both; }
+    .side > :nth-child(2) { animation-delay: .07s; }
+    .side > :nth-child(3) { animation-delay: .14s; }
+    .side > :nth-child(4) { animation-delay: .21s; }
+    h1 { margin: 0; font-size: clamp(48px, min(8vw, 15vh), 168px); font-weight: 800; line-height: .96; letter-spacing: -.035em; }
+    p { margin: 0; font-size: clamp(18px, 1.5vw, 26px); line-height: 1.5; }
+    .label { font-size: 15px; color: var(--muted); }
+    .clock { font-size: min(36vh, 28vw, 440px); font-weight: 300; line-height: .9; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
     .clock span { display: block; }
-    .track { height: 3px; background: var(--line); margin: 32px 0; }
+    .track { height: 3px; flex-shrink: 0; background: var(--line); }
     .track i { display: block; height: 3px; background: var(--primary); transition: width .3s linear; }
-    .step { font-weight: 600; margin-bottom: 12px; }
+    .step { font-size: clamp(26px, 3vw, 56px); font-weight: 600; line-height: 1.15; margin-bottom: 8px; }
     .msg { color: var(--muted); margin-top: 24px; min-height: 3em; transition: opacity .35s ease; }
-    button { min-height: 60px; margin-top: 12px; border-radius: var(--radius); font: 600 18px 'Inter Tight', system-ui, sans-serif; cursor: pointer; }
+    button { min-height: 64px; margin-top: 12px; border-radius: var(--radius); font: 600 18px 'Inter Tight', system-ui, sans-serif; cursor: pointer; }
+    @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 32px; } }
     .ok { margin-top: 32px; border: 0; background: var(--primary); color: var(--on-primary); }
     .bad { background: transparent; border: 1px solid var(--line); color: var(--text); }
     button:hover { filter: brightness(1.1); }
@@ -50,7 +51,7 @@
     @keyframes word { from { opacity: 0; transform: translateY(6px); } }
     @keyframes fade { from { opacity: 0; } }
     @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
-    @media (prefers-reduced-motion: reduce) { *, .wrap, .col > * { animation: none !important; transition: none !important; } }
+    @media (prefers-reduced-motion: reduce) { *, .wrap, .side > * { animation: none !important; transition: none !important; } }
   `;
 
   // A fonte vai como bytes: assim a política de segurança do site não a bloqueia.
@@ -100,16 +101,24 @@
     return e;
   }
 
-  function mount(children) {
+  /** Duas colunas e, opcionalmente, algo de ponta a ponta embaixo. */
+  function mount(left, right, bottom) {
     unmount();
     host = document.createElement('div');
     const shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = CSS;
     const wrap = el('div', 'wrap');
-    const col = el('div', 'col');
-    children.forEach((c) => col.appendChild(c));
-    wrap.appendChild(col);
+    const screen = el('div', 'screen');
+    const cols = el('div', 'cols');
+    for (const items of [left, right]) {
+      const side = el('div', 'side');
+      side.append(...items);
+      cols.appendChild(side);
+    }
+    screen.appendChild(cols);
+    if (bottom) screen.appendChild(bottom);
+    wrap.appendChild(screen);
     shadow.append(style, wrap);
     (document.documentElement || document).appendChild(host);
     if (themeState) applyTheme(themeState);
@@ -188,13 +197,10 @@
       record((stats, date) => D.addAnswer(stats, date, 'procrastinating', site.id));
       showBlocked(state.blockedUntil);
     });
-    mount([
-      el('h1', null, 'Você terminou sua atividade?'),
-      el('p', null, 'Seja sincero: abrir isso agora é descanso merecido ou fuga?'),
-      messageCard(),
-      yes,
-      no,
-    ]);
+    mount(
+      [el('h1', null, 'Você terminou sua atividade?')],
+      [el('p', null, 'Seja sincero: abrir isso agora é descanso merecido ou fuga?'), messageCard(), yes, no],
+    );
     mode = 'prompt';
   }
 
@@ -208,13 +214,11 @@
     const track = el('div', 'track');
     const fill = el('i');
     track.appendChild(fill);
-    mount([
-      el('div', 'label', focus ? 'Foco do Pomodoro' : `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`),
-      counter.box,
+    mount(
+      [el('div', 'label', focus ? 'Foco do Pomodoro' : `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`), counter.box],
+      [...(step ? [el('p', 'step', step)] : []), message],
       track,
-      ...(step ? [el('p', 'step', step)] : []),
-      message,
-    ]);
+    );
     countdownEl = counter; // depois do mount(), que zera o estado anterior
     ringEl = fill;
     mode = 'blocked';

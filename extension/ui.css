@@ -34,3 +34,21 @@ input[type=checkbox]::after { content: ''; position: absolute; top: 3px; left: 3
 input[type=checkbox]:checked { background: var(--primary); }
 input[type=checkbox]:checked::after { left: 19px; background: var(--on-primary); }
 button:focus-visible, a:focus-visible, input[type=checkbox]:focus-visible, summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+
+/* Páginas inteiras: usam a largura e a altura da janela. */
+body.page { min-height: 100vh; display: flex; flex-direction: column; padding: clamp(24px, 3.5vw, 72px); gap: clamp(20px, 4vh, 48px); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 44px; }
+.cols { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 7vw, 160px); align-content: stretch; }
+.bottom { display: flex; justify-content: space-between; gap: 16px; }
+.bottom a { color: var(--muted); text-decoration: none; font-size: 15px; min-height: 44px; display: inline-flex; align-items: center; }
+.bottom a[aria-current] { color: var(--text); font-weight: 800; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Em monitor grande o texto pequeno cresce junto, para não sumir ao lado dos títulos. */
+body.page { --small: clamp(15px, 1.05vw, 21px); }
+body.page .label, body.page .tabs button, body.page .bottom a, body.page summary, body.page .row small,
+body.page .axis, body.page h2, body.page .choices span, body.page .articles p { font-size: var(--small); }
+body.page .solid, body.page .outline, body.page .chips button, body.page #sites label, body.page .site,
+body.page #custom, body.page #host { font-size: clamp(17px, 1.2vw, 24px); }
+body.page input[type=number] { font-size: clamp(20px, 1.4vw, 28px); }
+#focus #phase, #focus .actions button { font-size: clamp(15px, 1.05vw, 21px); }

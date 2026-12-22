@@ -41,6 +41,12 @@ function bigTime(target, ms) {
   target.setAttribute('aria-label', D.formatDuration(ms));
 }
 
+/** Formato curto, como no protótipo: 3h32, 0h56. */
+function short(ms) {
+  const min = Math.floor(ms / 60000);
+  return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
+}
+
 function renderDelta(report) {
   const e = $('delta');
   const before = report.previousTotal;
@@ -48,7 +54,7 @@ function renderDelta(report) {
   if (before === null) { e.textContent = 'Ainda sem período anterior para comparar.'; e.className = 'soft'; return; }
   const diff = report.total - before;
   if (Math.abs(diff) < 60000) { e.textContent = 'Igual ao período anterior.'; return; }
-  e.textContent = `${D.formatDuration(Math.abs(diff))} a ${diff < 0 ? 'menos' : 'mais'} que antes`;
+  e.textContent = `${short(Math.abs(diff))} a ${diff < 0 ? 'menos' : 'mais'} que antes`;
 }
 
 function render() {
@@ -66,8 +72,6 @@ function render() {
   $('period').textContent = length === 1 ? 'Nas redes hoje' : `Nas redes em ${length} dias`;
   bigTime($('total'), report.total);
   renderDelta(report);
-  $('average').textContent = length === 1 ? '' : `${D.formatDuration(report.total / length)} por dia, em média`;
-
   $('daysCard').hidden = length === 1;
   const max = Math.max(1, ...report.perDay.map((d) => d.ms));
   $('plot').replaceChildren(...report.perDay.map((d, i) => {
@@ -84,14 +88,12 @@ function render() {
   }));
   $('first').textContent = shortDate(report.perDay[0].date);
 
-  $('ranking').replaceChildren(...(report.ranking.length ? report.ranking.map((r, i) => {
+  $('ranking').replaceChildren(...(report.ranking.length ? report.ranking.slice(0, 6).map((r, i) => {
     const row = el('div', 'row');
-    row.style.animationDelay = 60 * Math.min(i, 8) + 'ms';
-    const name = el('div');
-    const share = report.total ? Math.round((100 * r.ms) / report.total) : 0;
-    name.append(el('strong', i === 0 && r.ms ? 'accent' : null, D.siteLabel(r.site)),
-      el('small', null, `${share}% · terminei ${r.finished} · procrastinei ${r.procrastinating}`));
-    row.append(name, el('span', 'time', D.formatDuration(r.ms)));
+    row.style.animationDelay = 60 * i + 'ms';
+    row.append(el('strong', i === 0 && r.ms ? 'accent' : null, D.siteLabel(r.site)),
+      el('small', null, `terminei ${r.finished} · procrastinei ${r.procrastinating}`),
+      el('span', 'time', short(r.ms)));
     return row;
   }) : [el('div', 'row soft', 'Nada medido neste período ainda.')]));
 
@@ -100,16 +102,6 @@ function render() {
     d.append(el('b', null, n), el('span', null, label));
     return d;
   }));
-
-  const line = (tag, a, b) => {
-    const tr = el('tr');
-    tr.append(el(tag, null, a), el(tag, null, b));
-    return tr;
-  };
-  $('table').replaceChildren(
-    line('th', 'Dia', 'Tempo'),
-    ...report.perDay.map((d) => line('td', shortDate(d.date), D.formatDuration(d.ms))).reverse(),
-  );
 }
 
 async function load() {

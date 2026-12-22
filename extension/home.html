@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>desprocrastina · início</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    #status { font-size: clamp(56px, min(8vw, 15vh), 170px); font-weight: 800; line-height: .98; letter-spacing: -.035em; }
+    #status.blocked { color: var(--alert); }
+    .left { display: flex; flex-direction: column; justify-content: center; gap: 40px; min-width: 0; }
+    .right { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+    h2 { font-size: 14px; font-weight: 400; color: var(--muted); margin: 0 0 4px; }
+    .chips { display: flex; gap: 4px 24px; flex-wrap: wrap; }
+    .chips button { border: 0; border-bottom: 2px solid transparent; background: none; padding: 8px 0; color: var(--muted); font-size: 17px; }
+    .chips button.on { color: var(--text); font-weight: 800; border-bottom-color: var(--primary); }
+    .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; }
+    #sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 40px; margin-bottom: 40px; }
+    #sites label, .site { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 0;
+      border-top: 1px solid var(--line); font-size: 18px; cursor: pointer; }
+    .site span { flex: 1; min-width: 0; }
+    .site button { border: 0; background: none; color: var(--muted); }
+    .site button.allow { color: var(--alert); font-weight: 600; }
+    form { display: flex; gap: 16px; align-items: flex-end; margin-top: 8px; }
+    #host { flex: 1; min-width: 0; }
+    form button { min-height: 48px; }
+    #addError { color: var(--alert); font-size: 13px; margin-top: 6px; }
+  </style>
+</head>
+<body class="page">
+  <header class="top"><span class="label">desprocrastina</span></header>
+  <main class="cols">
+    <div class="left">
+      <h1 id="status"></h1>
+      <div><h2>Tempo de bloqueio</h2><div class="chips" id="minutes"></div></div>
+      <div><h2>Tema</h2><div class="chips" id="themes"></div></div>
+    </div>
+    <div class="right">
+      <h2>Redes monitoradas</h2>
+      <div id="sites"></div>
+      <h2>Meus sites</h2>
+      <div id="custom"></div>
+      <form id="add">
+        <input id="host" type="text" placeholder="ex.: globo.com" autocomplete="off" spellcheck="false" aria-label="Endereço do site">
+        <button class="solid" type="submit">Bloquear</button>
+      </form>
+      <div id="addError" role="alert"></div>
+    </div>
+  </main>
+  <nav class="bottom">
+    <a href="home.html" aria-current="page">Início</a>
+    <a href="dashboard.html">Painel</a>
+    <a href="help.html">Começar</a>
+  </nav>
+  <script src="sites.js"></script>
+  <script src="themes.js"></script>
+  <script src="pomodoro.js"></script>
+  <script src="engine.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

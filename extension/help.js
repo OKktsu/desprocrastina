@@ -55,6 +55,7 @@ async function load() {
   for (const [id, key] of [['task-input', 'task'], ['step-input', 'step'], ['when-input', 'when']]) {
     if (document.activeElement !== $(id)) $(id).value = state.plan[key];
   }
+  $('start').textContent = `Pomodoro ${config.focus} / ${config.shortBreak}`;
   render();
 }
 
@@ -71,6 +72,7 @@ inputs.forEach((input) => input.addEventListener('change', async () => {
   config = Object.assign({}, config, { [input.dataset.key]: ok ? value : D.DEFAULT_CONFIG[input.dataset.key] });
   input.value = config[input.dataset.key];
   await chrome.storage.local.set({ pomodoroConfig: config });
+  $('start').textContent = `Pomodoro ${config.focus} / ${config.shortBreak}`;
 }));
 $('start').addEventListener('click', () => start(config));
 $('plan').addEventListener('submit', async (event) => {

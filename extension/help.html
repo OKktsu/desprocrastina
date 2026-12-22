@@ -3,72 +3,82 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>desprocrastina · ajuda</title>
+  <title>desprocrastina · começar</title>
   <link rel="stylesheet" href="ui.css">
   <style>
-    body { max-width: 520px; margin: 0 auto; padding: 32px 28px 64px; }
-    h1 { font-size: clamp(56px, 15vw, 80px); font-weight: 800; line-height: .98; letter-spacing: -.03em; margin: 48px 0 40px; }
+    .left h1 { font-size: clamp(56px, min(9vw, 17vh), 200px); font-weight: 800; line-height: .96; letter-spacing: -.035em; }
+    .left { display: flex; flex-direction: column; justify-content: center; }
+    .right { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
     form { display: flex; flex-direction: column; gap: 8px; }
-    form .solid { margin-top: 24px; min-height: 64px; font-size: 18px; }
-    #start { width: 100%; margin-top: 12px; }
-    #reopen { width: 100%; margin-bottom: 24px; }
+    #step-input { font-size: clamp(22px, 2vw, 34px); }
+    .actions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 24px; }
+    .actions-row button { min-height: 64px; font-size: 18px; }
+    #reopen { margin-bottom: 24px; }
     summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 10px 0; }
     details[open] summary { color: var(--text); }
-    form details label { display: block; margin-top: 12px; }
-    .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 8px 0; }
-    .articles { margin-top: 40px; }
-    .articles details { border-top: 1px solid var(--line); }
-    .articles summary { font-size: 18px; color: var(--text); padding: 18px 0; list-style: none; }
-    .articles summary::after { content: ' →'; color: var(--primary); }
+    details label { display: block; margin-top: 12px; }
+    .quiet { display: flex; flex-wrap: wrap; gap: 0 32px; }
+    .quiet details[open] { flex-basis: 100%; }
+    .settings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 8px 0; }
+    .articles { margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 32px; align-items: start; }
+    .articles summary { font-size: 15px; list-style: none; }
+    .articles summary::after { content: ' →'; }
+    .articles details[open] { grid-column: 1 / -1; }
     .articles details[open] summary::after { content: ' ↓'; }
-    .articles p { color: var(--muted); margin-bottom: 14px; }
+    .articles p { color: var(--muted); margin-bottom: 14px; max-width: 70ch; }
     #focus { position: fixed; inset: 0; z-index: 10; background: #000; color: #fff; display: flex; flex-direction: column;
-      align-items: center; padding: 32px 28px; box-sizing: border-box; text-align: center; overflow: hidden auto; --accent: #FF5A2C; }
+      padding: clamp(24px, 3.5vw, 72px); box-sizing: border-box; overflow: hidden auto; --accent: #FF5A2C; }
     #focus[hidden] { display: none; }
     #focus.rest { --accent: #8AB4FF; }
-    #phase { font-size: 14px; color: #888; }
-    .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 24px; }
-    #time { font-size: min(40vw, 28vh, 260px); font-weight: 300; line-height: .95; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    #phase { font-size: 15px; color: #888; }
+    #focus.rest #phase { color: var(--accent); }
+    .center { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(32px, 8vw, 180px); align-items: center; }
+    #time { font-size: min(40vh, 30vw, 520px); font-weight: 300; line-height: .9; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
     #time span { display: block; }
-    #task { font-size: 22px; max-width: 620px; }
-    #instruction { color: #888; max-width: 520px; }
-    #track { width: min(640px, 100%); height: 3px; background: #222; flex-shrink: 0; }
+    #task { font-size: clamp(28px, 3.6vw, 72px); font-weight: 600; line-height: 1.12; letter-spacing: -.02em; }
+    #instruction { color: #888; font-size: clamp(16px, 1.4vw, 24px); margin-top: 24px; }
+    #track { height: 3px; background: #222; flex-shrink: 0; }
     #fill { display: block; height: 3px; background: var(--accent); transition: width .5s linear; }
-    .actions { width: min(640px, 100%); display: flex; justify-content: space-between; margin-top: 16px; }
-    .actions button { border: 0; background: none; color: #888; min-height: 44px; font-size: 16px; font-weight: 600; }
+    .actions { display: flex; justify-content: space-between; margin-top: 16px; }
+    .actions button { border: 0; background: none; padding: 0; color: #888; min-height: 44px; font-size: 16px; font-weight: 600; }
     .actions button:hover { color: #fff; }
+    @media (max-width: 860px) { .center { grid-template-columns: minmax(0, 1fr); align-content: center; text-align: center; }
+      .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   </style>
 </head>
-<body>
-  <span class="label">Começar</span>
-  <h1>Só o<br>primeiro<br>passo.</h1>
-  <button class="outline" id="reopen" hidden>Voltar para a tela de foco</button>
-
-  <form id="plan">
-    <label class="label" for="step-input">Qual é ele?</label>
-    <input id="step-input" placeholder="Abrir o arquivo" autocomplete="off">
-    <details>
-      <summary>Planejar melhor</summary>
-      <label class="label" for="task-input">Qual é a tarefa?</label>
-      <input id="task-input" placeholder="Relatório da semana" autocomplete="off">
-      <label class="label" for="when-input">Quando e onde?</label>
-      <input id="when-input" placeholder="Depois do café, na mesa" autocomplete="off">
-    </details>
-    <button class="solid" id="quick">Começar · 5 min</button>
-  </form>
-
-  <button class="outline" id="start">Pomodoro</button>
-  <details>
-    <summary>Ajustar tempos (minutos)</summary>
-    <div class="settings">
-      <label class="label">Foco<input type="number" data-key="focus" min="1" max="120"></label>
-      <label class="label">Pausa curta<input type="number" data-key="shortBreak" min="1" max="60"></label>
-      <label class="label">Pausa longa<input type="number" data-key="longBreak" min="1" max="60"></label>
-      <label class="label">Ciclos<input type="number" data-key="rounds" min="1" max="8"></label>
-    </div>
-  </details>
-
-  <div class="articles">
+<body class="page">
+  <header class="top"><span class="label">Começar</span></header>
+  <main class="cols">
+    <div class="left"><h1>Só o<br>primeiro<br>passo.</h1></div>
+    <div class="right">
+      <button class="outline" id="reopen" hidden>Voltar para a tela de foco</button>
+      <form id="plan">
+        <label class="label" for="step-input">Qual é ele?</label>
+        <input id="step-input" placeholder="Abrir o arquivo" autocomplete="off">
+        <div class="actions-row">
+          <button class="solid" id="quick">Começar · 5 min</button>
+          <button class="outline" type="button" id="start">Pomodoro</button>
+        </div>
+        <div class="quiet">
+          <details>
+            <summary>Planejar melhor</summary>
+            <label class="label" for="task-input">Qual é a tarefa?</label>
+            <input id="task-input" placeholder="Relatório da semana" autocomplete="off">
+            <label class="label" for="when-input">Quando e onde?</label>
+            <input id="when-input" placeholder="Depois do café, na mesa" autocomplete="off">
+          </details>
+          <details>
+            <summary>Ajustar tempos (minutos)</summary>
+            <div class="settings">
+              <label class="label">Foco<input type="number" data-key="focus" min="1" max="120"></label>
+              <label class="label">Pausa curta<input type="number" data-key="shortBreak" min="1" max="60"></label>
+              <label class="label">Pausa longa<input type="number" data-key="longBreak" min="1" max="60"></label>
+              <label class="label">Ciclos<input type="number" data-key="rounds" min="1" max="8"></label>
+            </div>
+          </details>
+        </div>
+      </form>
+      <div class="articles">
     <details>
       <summary>Por que a gente adia</summary>
     <p>Adiar quase nunca é preguiça. A pesquisa de Sirois e Pychyl descreve a procrastinação como um jeito de fugir do desconforto que a tarefa provoca: tédio, medo de errar, não saber por onde começar.</p>
@@ -101,13 +111,21 @@
     <p>Uma aba só: feche o que não é da tarefa antes de começar.</p>
 </details>
   </div>
-
+    </div>
+  </main>
+  <nav class="bottom">
+    <a href="home.html">Início</a>
+    <a href="dashboard.html">Painel</a>
+    <a href="help.html" aria-current="page">Começar</a>
+  </nav>
   <div id="focus" role="dialog" aria-modal="true" aria-label="Tela de foco" hidden>
     <div id="phase"></div>
     <div class="center">
       <div id="time"></div>
-      <p id="task"></p>
-      <p id="instruction" aria-live="polite"></p>
+      <div>
+        <p id="task"></p>
+        <p id="instruction" aria-live="polite"></p>
+      </div>
     </div>
     <div id="track"><i id="fill"></i></div>
     <div class="actions">

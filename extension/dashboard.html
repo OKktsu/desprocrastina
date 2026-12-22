@@ -6,56 +6,61 @@
   <title>desprocrastina · painel</title>
   <link rel="stylesheet" href="ui.css">
   <style>
-    body { max-width: 640px; margin: 0 auto; padding: 32px 28px 64px; }
-    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
-    #total { font-size: clamp(88px, 26vw, 184px); font-weight: 800; line-height: .9; letter-spacing: -.045em; margin: 40px 0 20px; }
+    .left, .right { display: flex; flex-direction: column; min-width: 0; }
+    #total { font-size: clamp(96px, min(16vw, 23vh), 360px); font-weight: 800; line-height: .88; letter-spacing: -.045em; margin: 0 0 20px; }
     #total span { display: block; }
+    body.page { gap: clamp(16px, 3vh, 48px); padding-block: clamp(20px, 4vh, 72px); }
     #total small { font-size: .3em; letter-spacing: 0; margin-left: .2em; }
-    #delta { font-weight: 600; color: var(--primary); }
+    #delta { font-weight: 600; font-size: clamp(16px, 1.4vw, 24px); color: var(--primary); }
     #delta.soft { color: var(--muted); font-weight: 400; }
-    .plot { display: flex; align-items: stretch; gap: 6px; height: 120px; margin-top: 40px; }
+    #daysCard { flex: 1; display: flex; flex-direction: column; min-height: 90px; margin-top: clamp(16px, 3vh, 32px); }
+    #daysCard[hidden] { display: none; }
+    .plot { flex: 1; display: flex; align-items: stretch; gap: clamp(3px, .7vw, 12px); }
     .col { flex: 1; min-width: 0; display: flex; align-items: flex-end; }
     .bar { width: 100%; background: var(--line); transform-origin: bottom; animation: growY .6s ease-out both; }
     .col.today .bar, .col:hover .bar, .col:focus .bar { background: var(--primary); }
     .axis { display: flex; justify-content: space-between; font-size: 12px; margin-top: 8px; }
-    #ranking { margin-top: 40px; }
-    .row { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line);
-      animation: rise .4s ease-out both; }
-    .row strong { font-size: 18px; font-weight: 400; display: block; }
-    .row .time { font-size: 18px; font-weight: 600; white-space: nowrap; }
-    .row small { font-size: 13px; color: var(--muted); }
+    .right { justify-content: space-between; gap: 32px; }
+    .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 24px;
+      padding: clamp(14px, 2.4vh, 28px) 0; border-top: 1px solid var(--line); animation: rise .4s ease-out both; }
+    .row strong { font-size: clamp(18px, 1.8vw, 32px); font-weight: 400; }
+    .row .time { font-size: clamp(18px, 1.8vw, 32px); font-weight: 600; min-width: 4em; text-align: right; }
+    .row small { font-size: 13px; color: var(--muted); white-space: nowrap; }
     .choices { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 24px; }
-    .choices b { font-size: 56px; font-weight: 800; margin-right: 8px; }
-    .choices span { color: var(--muted); }
+    .choices b { font-size: clamp(56px, min(7vw, 13vh), 144px); font-weight: 800; margin-right: 12px; letter-spacing: -.03em; }
+    .choices span { color: var(--muted); font-size: 18px; }
     .choices .bad b { color: var(--alert); }
-    details { margin-top: 32px; }
-    summary { cursor: pointer; color: var(--muted); font-size: 14px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
-    td, th { text-align: left; padding: 8px 0; border-bottom: 1px solid var(--line); }
-    td:last-child, th:last-child { text-align: right; }
-    footer { margin-top: 32px; font-size: 13px; }
     #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); padding: 5px 9px; font-size: 13px; white-space: nowrap; }
     @keyframes growY { from { transform: scaleY(0); } }
     @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
     @media (prefers-reduced-motion: reduce) { .bar, .row { animation: none; } }
+    @media (max-width: 860px) { #daysCard { flex: none; height: 180px; } }
   </style>
 </head>
-<body>
-  <header>
+<body class="page">
+  <header class="top">
     <span class="label" id="period"></span>
-    <nav class="tabs" id="ranges" aria-label="Período"></nav>
+    <div class="tabs" id="ranges" role="group" aria-label="Período"></div>
   </header>
-  <h1 id="total"></h1>
-  <p id="delta"></p>
-  <p class="label" id="average"></p>
-  <div id="daysCard">
-    <div class="plot" id="plot"></div>
-    <div class="axis soft"><span id="first"></span><span>hoje</span></div>
-  </div>
-  <div id="ranking"></div>
-  <div class="choices" id="choices"></div>
-  <details><summary>Ver por dia em tabela</summary><table id="table"></table></details>
-  <footer class="soft">Conta só os sites monitorados, com a aba em foco, neste navegador. Os dados não saem dele.</footer>
+  <main class="cols">
+    <div class="left">
+      <h1 id="total"></h1>
+      <p id="delta"></p>
+      <div id="daysCard">
+        <div class="plot" id="plot"></div>
+        <div class="axis soft"><span id="first"></span><span>hoje</span></div>
+      </div>
+    </div>
+    <div class="right">
+      <div id="ranking"></div>
+      <div class="choices" id="choices"></div>
+    </div>
+  </main>
+  <nav class="bottom">
+    <a href="home.html">Início</a>
+    <a href="dashboard.html" aria-current="page">Painel</a>
+    <a href="help.html">Começar</a>
+  </nav>
   <div id="tip" hidden></div>
   <script src="sites.js"></script>
   <script src="themes.js"></script>
