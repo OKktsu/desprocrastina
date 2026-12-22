@@ -1,5 +1,9 @@
 package app.desprocrastina
 
+import java.time.LocalDate
+import app.desprocrastina.core.summarize
+import app.desprocrastina.core.formatDuration
+import android.widget.TextView
 import android.accessibilityservice.AccessibilityService
 import android.content.SharedPreferences
 import android.graphics.PixelFormat
@@ -123,6 +127,16 @@ class GuardService : AccessibilityService() {
         show(pkg, view)
     }
 
+    /** Lê o uso fora da tela principal e escreve quando souber. */
+    private fun showToday(target: TextView) {
+        thread {
+            val store = StatsStore(this)
+            store.refresh(prefs.monitored)
+            val total = summarize(store.load(), LocalDate.now(), 1) { it }.total
+            if (total >= 60_000) target.post { target.text = "Hoje: ${formatDuration(total)} nas redes." }
+        }
+    }
+
     private fun showBlocked(pkg: String, until: Long, focus: Boolean) {
         val minutes = prefs.blockMinutes
         val phase = Pomodoro.at(prefs.pomodoroStartedAt, System.currentTimeMillis(), prefs.pomodoroConfig)
@@ -132,6 +146,7 @@ class GuardService : AccessibilityService() {
             removeOverlay()
             performGlobalAction(GLOBAL_ACTION_HOME)
         }
+        showToday(screen.today)
         show(pkg, screen.view)
         val update = object : Runnable {
             private var messageAt = System.currentTimeMillis() + MESSAGE_EVERY_MS

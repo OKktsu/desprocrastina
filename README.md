@@ -47,7 +47,7 @@ Durante o foco as redes monitoradas ficam bloqueadas; na pausa, liberadas.
 
 ## Visual
 
-Preto, um laranja só, números gigantes e linhas finas no lugar de cartões. Fonte Inter Tight (licença OFL, em
+Preto, um laranja só, números gigantes e blocos com borda para separar cada assunto, abas em cima no computador e menu no canto no celular. Fonte Inter Tight (licença OFL, em
 `extension/fonts/OFL.txt`). Os outros temas trocam só as cores.
 
 ## Privacidade

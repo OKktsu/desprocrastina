@@ -1,5 +1,11 @@
 package app.desprocrastina
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import android.content.Context
 import android.graphics.Typeface
 import androidx.compose.foundation.BorderStroke
@@ -88,5 +94,21 @@ fun Pick(text: String, selected: Boolean, onClick: () -> Unit) {
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Bloco com borda, para ficar claro onde cada assunto começa e termina. */
+@Composable
+fun Block(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.fillMaxWidth()
+            .background(colors.surfaceVariant, RoundedCornerShape(10.dp))
+            .border(1.dp, colors.outline, RoundedCornerShape(10.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (title != null) Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+        content()
     }
 }

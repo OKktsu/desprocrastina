@@ -1,5 +1,22 @@
 package app.desprocrastina
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DrawerValue
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -62,26 +79,64 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = theme.colorScheme(), typography = TYPE) {
                 Surface(Modifier.fillMaxSize()) {
-                    var tab by rememberSaveable { mutableStateOf(0) }
+                    var tab by rememberSaveable { mutableStateOf(PANEL) }
                     var focus by rememberSaveable { mutableStateOf(false) }
+                    val drawer = rememberDrawerState(DrawerValue.Closed)
+                    val scope = rememberCoroutineScope()
+                    BackHandler(enabled = !focus && (drawer.isOpen || tab != PANEL)) {
+                        if (drawer.isOpen) scope.launch { drawer.close() } else tab = PANEL
+                    }
                     if (focus) FocusScreen { focus = false }
-                    else Column(Modifier.safeDrawingPadding()) {
-                        Box(Modifier.weight(1f)) {
-                            when (tab) {
-                                0 -> Home(theme) { theme = it; prefs.themeId = it.id }
-                                1 -> Dashboard()
-                                else -> Help { focus = true }
+                    else ModalNavigationDrawer(
+                        drawerState = drawer,
+                        drawerContent = {
+                            ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text("desprocrastina", Modifier.padding(28.dp), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                                PAGES.forEachIndexed { i, name ->
+                                    NavigationDrawerItem(
+                                        label = { Text(name, fontSize = 18.sp) },
+                                        selected = tab == i,
+                                        onClick = { tab = i; scope.launch { drawer.close() } },
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                    )
+                                }
                             }
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            listOf("Início", "Painel", "Começar").forEachIndexed { i, name -> Pick(name, tab == i) { tab = i } }
+                        },
+                    ) {
+                        Column(Modifier.safeDrawingPadding()) {
+                            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MenuButton { scope.launch { drawer.open() } }
+                                Text(PAGES[tab], Modifier.weight(1f).padding(start = 8.dp), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            Box(Modifier.weight(1f)) {
+                                when (tab) {
+                                    PANEL -> Dashboard(onSettings = { tab = SETTINGS }, onStart = { tab = START })
+                                    START -> Help { focus = true }
+                                    else -> SettingsPage(theme) { theme = it; prefs.themeId = it.id }
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private const val PANEL = 0
+private const val START = 1
+private const val SETTINGS = 2
+private val PAGES = listOf("Painel", "Começar", "Ajustes")
+
+/** Os três tracinhos, no canto de cima. */
+@Composable
+private fun MenuButton(onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme.onBackground
+    IconButton(onClick, Modifier.semantics { contentDescription = "Abrir menu" }) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(3) { Box(Modifier.width(20.dp).height(2.dp).background(color)) }
         }
     }
 }
@@ -99,7 +154,7 @@ private fun Theme.colorScheme() = (if (dark) darkColorScheme() else lightColorSc
     error = alert.toColor(),
 )
 
-private fun isServiceEnabled(context: android.content.Context): Boolean {
+internal fun isServiceEnabled(context: android.content.Context): Boolean {
     val me = ComponentName(context, GuardService::class.java).flattenToString()
     val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
     return enabled.split(':').any { it.equals(me, ignoreCase = true) }
@@ -107,7 +162,7 @@ private fun isServiceEnabled(context: android.content.Context): Boolean {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
+private fun SettingsPage(theme: Theme, onTheme: (Theme) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     var serviceOn by remember { mutableStateOf(isServiceEnabled(context)) }
@@ -124,14 +179,12 @@ private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
-        contentPadding = PaddingValues(vertical = 32.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 24.dp),
     ) {
         item {
-            Text("desprocrastina", color = muted)
             Text(
                 if (serviceOn) "Ativo." else "Desligado.",
-                Modifier.padding(top = 32.dp),
                 style = huge(56),
                 color = if (serviceOn) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.error,
             )

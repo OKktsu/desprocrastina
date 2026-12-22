@@ -4,8 +4,6 @@ const inputs = [...document.querySelectorAll('[data-key]')];
 let state = D.defaults();
 let config = D.DEFAULT_CONFIG;
 let away = false; // a pessoa saiu da tela de foco sem encerrar
-let message = D.nextMessage();
-let messageAt = Date.now();
 let wakeLock = null;
 
 const running = () => D.pomodoroAt(state.pomodoroStartedAt, Date.now(), state.pomodoroRun);
@@ -19,16 +17,10 @@ function render() {
 
   const rest = now.phase.id !== 'focus';
   const left = now.endsAt - Date.now();
-  if (Date.now() - messageAt > 15000) { message = D.nextMessage(message); messageAt = Date.now(); }
   $('focus').classList.toggle('rest', rest);
   $('phase').textContent = rest ? 'hora de descansar' : now.rounds === 1 ? 'foco' : `foco ${now.round} / ${now.rounds}`;
-  const [min, sec] = D.formatRemaining(left).split(':');
-  $('time').replaceChildren(...[min, sec].map((t) => Object.assign(document.createElement('span'), { textContent: t })));
-  $('time').setAttribute('aria-label', `${min} minutos e ${sec} segundos`);
+  $('time').textContent = D.formatRemaining(left);
   $('fill').style.width = `${Math.min(100, (100 * left) / (now.minutes * 60000))}%`;
-  $('task').textContent = rest ? now.phase.instruction : state.plan.step || state.plan.task || 'Faça uma coisa só.';
-  const text = rest ? 'O próximo foco começa sozinho.' : message;
-  if ($('instruction').textContent !== text) $('instruction').textContent = text;
   document.title = `${D.formatRemaining(left)} · ${now.phase.title}`;
 }
 
@@ -55,8 +47,16 @@ async function load() {
   for (const [id, key] of [['task-input', 'task'], ['step-input', 'step'], ['when-input', 'when']]) {
     if (document.activeElement !== $(id)) $(id).value = state.plan[key];
   }
-  $('start').textContent = `Pomodoro ${config.focus} / ${config.shortBreak}`;
+  labels();
   render();
+}
+
+const mode = () => document.querySelector('input[name=mode]:checked').value;
+
+function labels() {
+  $('pomodoro-name').textContent = `Pomodoro ${config.focus} / ${config.shortBreak}`;
+  $('pomodoro-hint').textContent = `${config.focus} de foco, ${config.shortBreak} de pausa, ${config.rounds} ciclos.`;
+  $('quick').textContent = mode() === 'quick' ? 'Começar · 5 min' : `Começar · ${config.focus} min`;
 }
 
 async function start(run) {
@@ -72,17 +72,16 @@ inputs.forEach((input) => input.addEventListener('change', async () => {
   config = Object.assign({}, config, { [input.dataset.key]: ok ? value : D.DEFAULT_CONFIG[input.dataset.key] });
   input.value = config[input.dataset.key];
   await chrome.storage.local.set({ pomodoroConfig: config });
-  $('start').textContent = `Pomodoro ${config.focus} / ${config.shortBreak}`;
+  labels();
 }));
-$('start').addEventListener('click', () => start(config));
+document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', labels));
 $('plan').addEventListener('submit', async (event) => {
   event.preventDefault();
   const plan = { task: $('task-input').value.trim(), step: $('step-input').value.trim(), when: $('when-input').value.trim() };
   state.plan = plan;
   chrome.storage.local.set({ plan });
-  start(D.QUICK_CONFIG);
+  start(mode() === 'quick' ? D.QUICK_CONFIG : config);
 });
-$('full').addEventListener('click', enterFullscreen);
 $('leave').addEventListener('click', () => { away = true; render(); });
 $('reopen').addEventListener('click', () => { away = false; enterFullscreen(); render(); });
 $('stop').addEventListener('click', async () => {

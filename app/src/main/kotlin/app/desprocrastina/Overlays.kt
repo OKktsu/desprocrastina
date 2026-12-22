@@ -143,7 +143,7 @@ fun Context.promptScreen(theme: Theme, onFinished: () -> Unit, onProcrastinating
     }
 
 /** Tela de bloqueio; quem a usa atualiza o relógio e a linha. */
-class BlockedScreen(val view: View, val clock: TextView, val line: LineView, val message: TextView)
+class BlockedScreen(val view: View, val clock: TextView, val line: LineView, val message: TextView, val today: TextView)
 
 fun Context.blockedScreen(theme: Theme, title: String, step: String, onHome: () -> Unit): BlockedScreen {
     val clock = label(theme, "", 120f, theme.text, 300).apply {
@@ -152,14 +152,19 @@ fun Context.blockedScreen(theme: Theme, title: String, step: String, onHome: () 
     }
     val line = LineView(this, theme)
     val message = message(theme)
+    val today = label(theme, "", 15f, theme.muted)
     val root = screen(theme).apply {
         addView(label(theme, title, 15f, theme.muted))
         addView(clock, wide(16))
         addView(line, wide(32, px(3)))
-        if (step.isNotBlank()) addView(label(theme, step, 18f, theme.text, 600), wide(24))
+        if (step.isNotBlank()) {
+            addView(label(theme, "Sua primeira ação", 15f, theme.muted), wide(24))
+            addView(label(theme, step, 22f, theme.text, 600), wide(8))
+        }
         addView(message)
+        addView(today, wide(8))
         addView(button(theme, "Ir para o início", false, onHome))
         animateIn()
     }
-    return BlockedScreen(root, clock, line, message)
+    return BlockedScreen(root, clock, line, message, today)
 }

@@ -6,67 +6,107 @@
   <title>desprocrastina · painel</title>
   <link rel="stylesheet" href="ui.css">
   <style>
-    .left, .right { display: flex; flex-direction: column; min-width: 0; }
-    #total { font-size: clamp(96px, min(16vw, 23vh), 360px); font-weight: 800; line-height: .88; letter-spacing: -.045em; margin: 0 0 20px; }
-    #total span { display: block; }
-    body.page { gap: clamp(16px, 3vh, 48px); padding-block: clamp(20px, 4vh, 72px); }
-    #total small { font-size: .3em; letter-spacing: 0; margin-left: .2em; }
-    #delta { font-weight: 600; font-size: clamp(16px, 1.4vw, 24px); color: var(--primary); }
-    #delta.soft { color: var(--muted); font-weight: 400; }
-    #daysCard { flex: 1; display: flex; flex-direction: column; min-height: 90px; margin-top: clamp(16px, 3vh, 32px); }
+    .stats { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 20px; }
+    .stat { gap: 0; padding-block: 18px; }
+    .stat b { font-size: clamp(52px, 5vw, 104px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; white-space: nowrap; }
+    .stat .bad { color: var(--alert); }
+    .insight { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; border-color: var(--primary); padding-block: 16px; }
+    .insight p { flex: 1; min-width: 260px; }
+    .insight a { text-decoration: none; display: flex; align-items: center; }
+    .duo { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; }
+    .duo.single { grid-template-columns: minmax(0, 1fr); }
     #daysCard[hidden] { display: none; }
-    .plot { flex: 1; display: flex; align-items: stretch; gap: clamp(3px, .7vw, 12px); }
-    .col { flex: 1; min-width: 0; display: flex; align-items: flex-end; }
-    .bar { width: 100%; background: var(--line); transform-origin: bottom; animation: growY .6s ease-out both; }
+    .plot { flex: 1; min-height: 220px; display: flex; gap: clamp(3px, .8vw, 12px); border-bottom: 1px solid var(--line); }
+    .col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; text-align: center; font-size: 13px; }
+    .col .v { font-weight: 600; white-space: nowrap; }
+    .bar { width: 100%; flex-shrink: 0; background: var(--line); border-radius: 4px 4px 0 0; transform-origin: bottom; animation: growY .6s ease-out both; }
     .col.today .bar, .col:hover .bar, .col:focus .bar { background: var(--primary); }
-    .axis { display: flex; justify-content: space-between; font-size: 12px; margin-top: 8px; }
-    .right { justify-content: space-between; gap: 32px; }
-    .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 24px;
-      padding: clamp(14px, 2.4vh, 28px) 0; border-top: 1px solid var(--line); animation: rise .4s ease-out both; }
-    .row strong { font-size: clamp(18px, 1.8vw, 32px); font-weight: 400; }
-    .row .time { font-size: clamp(18px, 1.8vw, 32px); font-weight: 600; min-width: 4em; text-align: right; }
-    .row small { font-size: 13px; color: var(--muted); white-space: nowrap; }
-    .choices { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 24px; }
-    .choices b { font-size: clamp(56px, min(7vw, 13vh), 144px); font-weight: 800; margin-right: 12px; letter-spacing: -.03em; }
-    .choices span { color: var(--muted); font-size: 18px; }
-    .choices .bad b { color: var(--alert); }
+    .axis { display: flex; gap: clamp(3px, .8vw, 12px); margin-top: -10px; font-size: 13px; color: var(--muted); }
+    .axis span { flex: 1; text-align: center; white-space: nowrap; }
+    .axis.ends { justify-content: space-between; }
+    .axis.ends span { flex: none; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th { text-align: left; font-weight: 400; font-size: 13px; color: var(--muted); padding: 0 8px 8px 0; border-bottom: 1px solid var(--line); }
+    td { padding: 14px 8px 14px 0; border-bottom: 1px solid var(--line); }
+    td:first-child { font-weight: 600; width: 46%; }
+    td:nth-child(2) { font-weight: 800; white-space: nowrap; }
+    td:last-child { color: var(--alert); }
+    .share { display: block; height: 5px; border-radius: 3px; background: var(--primary); margin-top: 8px; }
+    #sites, #custom { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    #custom:empty { display: none; }
+    #sites label, .site { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--line);
+      border-radius: 6px; padding: 12px 14px; cursor: pointer; }
+    .site span { flex: 1; min-width: 0; }
+    .site button { border: 0; background: none; color: var(--muted); }
+    .site button.allow { color: var(--alert); font-weight: 600; }
+    form { display: flex; gap: 10px; max-width: 560px; }
+    #host { flex: 1; min-width: 0; }
+    #addError { color: var(--alert); font-size: var(--small); }
+    #addError:empty { display: none; }
+    .choicesRow { display: flex; flex-wrap: wrap; gap: 32px; }
+    .choicesRow .hint { margin-bottom: 8px; }
+    footer { font-size: 13px; }
     #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); padding: 5px 9px; font-size: 13px; white-space: nowrap; }
     @keyframes growY { from { transform: scaleY(0); } }
-    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-    @media (prefers-reduced-motion: reduce) { .bar, .row { animation: none; } }
-    @media (max-width: 860px) { #daysCard { flex: none; height: 180px; } }
+    @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+    @media (max-width: 860px) { .stats, .duo { grid-template-columns: minmax(0, 1fr); } }
   </style>
 </head>
 <body class="page">
-  <header class="top">
-    <span class="label" id="period"></span>
-    <div class="tabs" id="ranges" role="group" aria-label="Período"></div>
-  </header>
-  <main class="cols">
-    <div class="left">
-      <h1 id="total"></h1>
-      <p id="delta"></p>
-      <div id="daysCard">
-        <div class="plot" id="plot"></div>
-        <div class="axis soft"><span id="first"></span><span>hoje</span></div>
-      </div>
-    </div>
-    <div class="right">
-      <div id="ranking"></div>
-      <div class="choices" id="choices"></div>
-    </div>
-  </main>
-  <nav class="bottom">
-    <a href="home.html">Início</a>
+  <header class="appbar">
+    <strong>desprocrastina</strong>
     <a href="dashboard.html" aria-current="page">Painel</a>
     <a href="help.html">Começar</a>
-  </nav>
+    <span class="pill" id="status" role="status">Ativo</span>
+  </header>
+  <main class="content">
+    <div class="title">
+      <div><h1>Seu tempo nas redes</h1><p class="hint">Contado só nos sites monitorados, neste navegador.</p></div>
+      <div class="seg" id="ranges" role="group" aria-label="Período"></div>
+    </div>
+    <div class="stats">
+      <section class="card stat"><span>Tempo nas redes</span><b id="total"></b><span class="hint" id="delta"></span></section>
+      <section class="card stat"><span>Terminei</span><b id="finished"></b><span class="hint">vezes que abriu com a tarefa pronta</span></section>
+      <section class="card stat"><span>Procrastinei</span><b class="bad" id="procrastinated"></b><span class="hint">vezes que admitiu que era fuga</span></section>
+    </div>
+    <section class="card insight">
+      <p id="insight"></p>
+      <a class="solid" href="help.html">Começar 5 minutos</a>
+    </section>
+    <div class="duo" id="duo">
+      <section class="card" id="daysCard">
+        <div><h2>Tempo por dia</h2><p class="hint">Hoje aparece em destaque.</p></div>
+        <div class="plot" id="plot"></div>
+        <div class="axis" id="axis"></div>
+      </section>
+      <section class="card">
+        <div><h2>Por rede</h2><p class="hint">Da mais usada para a menos usada.</p></div>
+        <table><thead><tr><th>Rede</th><th>Tempo</th><th>Terminei</th><th>Procrastinei</th></tr></thead><tbody id="ranking"></tbody></table>
+      </section>
+    </div>
+    <section class="card" id="settings">
+      <div><h2>Ajustes</h2><p class="hint">Onde eu pergunto e por quanto tempo bloqueio.</p></div>
+      <div id="sites"></div>
+      <div id="custom"></div>
+      <form id="add">
+        <input id="host" type="text" placeholder="Outro site, ex.: globo.com" autocomplete="off" spellcheck="false" aria-label="Endereço do site">
+        <button class="outline" type="submit">Adicionar</button>
+      </form>
+      <div id="addError" role="alert"></div>
+      <div class="choicesRow">
+        <div><p class="hint">Tempo de bloqueio</p><div class="seg" id="minutes"></div></div>
+        <div><p class="hint">Cores</p><div class="seg" id="themes"></div></div>
+      </div>
+    </section>
+    <footer class="hint">Os dados não saem deste navegador.</footer>
+  </main>
   <div id="tip" hidden></div>
   <script src="sites.js"></script>
   <script src="themes.js"></script>
   <script src="pomodoro.js"></script>
   <script src="engine.js"></script>
   <script src="stats.js"></script>
+  <script src="popup.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>

@@ -2,8 +2,6 @@ package app.desprocrastina
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.layout.Spacer
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
@@ -58,13 +56,14 @@ private val DAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 private fun labelOf(pkg: String) = KNOWN_APPS.firstOrNull { it.pkg == pkg }?.label?.substringBefore(" (outras") ?: pkg
 
 @Composable
-fun Dashboard() {
+fun Dashboard(onSettings: () -> Unit, onStart: () -> Unit) {
     val context = LocalContext.current
     val store = remember { StatsStore(context) }
     var days by remember { mutableStateOf<Map<LocalDate, DayStats>>(emptyMap()) }
     var access by remember { mutableStateOf(store.hasUsageAccess()) }
     var length by remember { mutableStateOf(7) }
     var resumes by remember { mutableStateOf(0) }
+    var serviceOn by remember { mutableStateOf(isServiceEnabled(context)) }
 
     // Recarrega ao voltar para o app (inclusive das configurações).
     val owner = LocalLifecycleOwner.current
@@ -75,6 +74,7 @@ fun Dashboard() {
     }
     LaunchedEffect(resumes) {
         access = store.hasUsageAccess()
+        serviceOn = isServiceEnabled(context)
         days = withContext(Dispatchers.IO) {
             store.refresh(Prefs(context).monitored)
             store.load()
@@ -86,15 +86,20 @@ fun Dashboard() {
     val muted = colors.onSurfaceVariant
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
-        contentPadding = PaddingValues(vertical = 32.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (!serviceOn) item {
+            Block(title = "Desligado") {
+                Text("Ative \"desprocrastina\" em Acessibilidade para eu perguntar quando você abrir uma rede.", color = muted)
+                SolidButton("Abrir acessibilidade") { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            }
+        }
         if (!access) item {
-            Column(Modifier.padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Para medir o tempo, ative \"desprocrastina\" em Acesso ao uso. Os dados ficam só no seu celular.")
-                SolidButton("Permitir acesso ao uso") {
-                    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                }
+            Block(title = "Medir o tempo") {
+                Text("Ative \"desprocrastina\" em Acesso ao uso. Os dados ficam só no seu celular.", color = muted)
+                SolidButton("Permitir acesso ao uso") { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
             }
         }
         item {
@@ -111,45 +116,48 @@ fun Dashboard() {
                 before == null -> Text("Ainda sem período anterior para comparar.", color = muted)
                 abs(diff) < 60_000 -> Text("Igual ao período anterior.", color = muted)
                 else -> Text(
-                    "${formatDuration(abs(diff))} a ${if (diff < 0) "menos" else "mais"} que antes",
+                    "${if (diff < 0) "↓" else "↑"} ${formatDuration(abs(diff))} a ${if (diff < 0) "menos" else "mais"} que antes",
                     color = colors.primary, fontWeight = FontWeight.SemiBold,
                 )
             }
-            if (length > 1) Text("${formatDuration(report.total / length)} por dia, em média", color = muted)
-        }
-        if (length > 1) item { key(length) { DayChart(report) } }
-        item { Spacer(Modifier.height(32.dp)) }
-        if (report.ranking.isEmpty()) item { Text("Nada medido neste período ainda.", color = muted) }
-        itemsIndexed(report.ranking, key = { _, row -> "$length-${row.label}" }) { i, row ->
-            AppLine(row, share(row.ms, report.total), top = i == 0 && row.ms > 0)
         }
         item {
-            HorizontalDivider(color = colors.outline)
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Count(report.finished, "terminei", colors.onBackground)
-                Count(report.procrastinating, "procrastinei", colors.error)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Count(report.finished, "terminei", colors.onBackground, Modifier.weight(1f))
+                Count(report.procrastinating, "procrastinei", colors.error, Modifier.weight(1f))
             }
         }
+        item { SolidButton("Começar 5 minutos", onClick = onStart) }
+        if (length > 1) item { Block(title = "Tempo por dia") { key(length) { DayChart(report) } } }
+        item {
+            Block(title = "Por app") {
+                if (report.ranking.isEmpty()) Text("Nada medido neste período ainda.", color = muted)
+                report.ranking.forEachIndexed { i, row ->
+                    AppLine(row, share(row.ms, report.total), top = i == 0 && row.ms > 0)
+                }
+            }
+        }
+        item { LineButton("Ajustes: apps e bloqueio", onClick = onSettings) }
     }
 }
 
 private fun share(ms: Long, total: Long) = if (total > 0) (100.0 * ms / total).roundToInt() else 0
 
-/** "6h" em cima, "58" embaixo; abaixo de uma hora, só os minutos. */
+/** "6h58"; abaixo de uma hora, "42 min". */
 @Composable
 private fun BigTime(total: Long) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val minutes by animateIntAsState(if (shown) (total / 60_000).toInt() else 0, tween(800), label = "total")
-    val text = if (minutes >= 60) "${minutes / 60}h\n%02d".format(minutes % 60) else "$minutes\nmin"
-    Text(text, Modifier.padding(top = 24.dp, bottom = 16.dp), style = huge(120))
+    val text = if (minutes >= 60) "${minutes / 60}h%02d".format(minutes % 60) else "$minutes min"
+    Text(text, style = huge(80), maxLines = 1)
 }
 
 @Composable
 private fun AppLine(row: AppRow, share: Int, top: Boolean) {
     val colors = MaterialTheme.colorScheme
     HorizontalDivider(color = colors.outline)
-    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
             Text(row.label, style = MaterialTheme.typography.titleLarge, color = if (top) colors.primary else colors.onBackground)
             Text(
@@ -163,10 +171,10 @@ private fun AppLine(row: AppRow, share: Int, top: Boolean) {
 }
 
 @Composable
-private fun Count(n: Int, label: String, color: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("$n", Modifier.alignByBaseline(), style = huge(48), color = color)
-        Text(label, Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Count(n: Int, label: String, color: Color, modifier: Modifier) {
+    Block(modifier) {
+        Text("$n", style = huge(40), color = color)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -185,8 +193,8 @@ private fun DayChart(report: Report) {
     val max = report.perDay.maxOf { it.second }.coerceAtLeast(1L)
     val (date, ms) = report.perDay[selected.coerceIn(report.perDay.indices)]
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(if (report.perDay.size > 7) 2.dp else 6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.spacedBy(if (report.perDay.size > 7) 2.dp else 6.dp)) {
             report.perDay.forEachIndexed { i, (_, value) ->
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clickable { selected = i },

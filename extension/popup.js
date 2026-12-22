@@ -1,3 +1,4 @@
+(() => {
 const D = self.Desprocrastina;
 const statusEl = document.getElementById('status');
 const minutesEl = document.getElementById('minutes');
@@ -11,23 +12,25 @@ async function load() {
 }
 
 function renderStatus() {
+  const base = statusEl.classList.contains('pill') ? 'pill ' : '';
   const pomodoro = D.pomodoroAt(state.pomodoroStartedAt, Date.now(), state.pomodoroRun);
   if (pomodoro) {
-    statusEl.className = pomodoro.phase.id === 'focus' ? 'blocked' : '';
+    statusEl.className = base + (pomodoro.phase.id === 'focus' ? 'blocked' : '');
     statusEl.textContent = `${pomodoro.phase.title} do Pomodoro: ${D.formatRemaining(pomodoro.endsAt - Date.now())}`;
     return;
   }
   const left = state.blockedUntil - Date.now();
   if (left > 0) {
-    statusEl.className = 'blocked';
+    statusEl.className = base + 'blocked';
     statusEl.textContent = 'Bloqueado por mais ' + D.formatRemaining(left);
   } else {
-    statusEl.className = '';
-    statusEl.textContent = 'Ativo.';
+    statusEl.className = base.trim();
+    statusEl.textContent = base ? 'Ativo' : 'Ativo.';
   }
 }
 
 function render() {
+  if (!minutesEl) { renderStatus(); return; }
   renderCustom();
   D.themeVars(D.themeById(state.theme)).forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
   renderStatus();
@@ -123,7 +126,7 @@ async function renderCustom() {
   customEl.replaceChildren(...rows);
 }
 
-document.getElementById('add').addEventListener('submit', async (event) => {
+document.getElementById('add')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   errorEl.textContent = '';
   const host = D.parseHost(hostInput.value);
@@ -141,3 +144,7 @@ document.getElementById('add').addEventListener('submit', async (event) => {
 
 load();
 setInterval(renderStatus, 1000);
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.blockedUntil || changes.pomodoroStartedAt || changes.theme) load();
+});
+})();

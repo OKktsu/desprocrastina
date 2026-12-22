@@ -31,30 +31,30 @@ function tooltip(target, text) {
 
 const PERIOD = { 1: 'hoje', 7: '7 dias', 30: '30 dias' };
 
-/** "6h 58" em duas linhas gigantes; abaixo de uma hora, só os minutos. */
-function bigTime(target, ms) {
-  const min = Math.floor(ms / 60000);
-  const h = Math.floor(min / 60);
-  const lines = h ? [`${h}h`, String(min % 60).padStart(2, '0')] : [String(min)];
-  target.replaceChildren(...lines.map((t) => el('span', null, t)));
-  if (!h) target.firstChild.appendChild(el('small', null, 'min'));
-  target.setAttribute('aria-label', D.formatDuration(ms));
-}
-
 /** Formato curto, como no protótipo: 3h32, 0h56. */
 function short(ms) {
   const min = Math.floor(ms / 60000);
   return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
 }
 
+/** Uma frase que resume os números. */
+function insight(report) {
+  if (!report.total) return 'Ainda não há tempo medido neste período. Ele aparece conforme você usa as redes.';
+  const top = report.ranking[0];
+  let text = `${D.siteLabel(top.site)} é ${Math.round((100 * top.ms) / report.total)}% do seu tempo nas redes`;
+  if (report.perDay.length > 1) {
+    const worst = report.perDay.reduce((a, b) => (b.ms > a.ms ? b : a));
+    text += `. O dia mais pesado foi ${worst.date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric' })} (${short(worst.ms)})`;
+  }
+  return text + '.';
+}
+
 function renderDelta(report) {
-  const e = $('delta');
   const before = report.previousTotal;
-  e.className = '';
-  if (before === null) { e.textContent = 'Ainda sem período anterior para comparar.'; e.className = 'soft'; return; }
-  const diff = report.total - before;
-  if (Math.abs(diff) < 60000) { e.textContent = 'Igual ao período anterior.'; return; }
-  e.textContent = `${short(Math.abs(diff))} a ${diff < 0 ? 'menos' : 'mais'} que antes`;
+  const diff = report.total - (before || 0);
+  $('delta').textContent = before === null ? 'ainda sem período anterior para comparar'
+    : Math.abs(diff) < 60000 ? 'igual ao período anterior'
+    : `${diff < 0 ? '↓' : '↑'} ${short(Math.abs(diff))} a ${diff < 0 ? 'menos' : 'mais'} que antes`;
 }
 
 function render() {
@@ -64,44 +64,58 @@ function render() {
   $('tip').hidden = true;
 
   $('ranges').replaceChildren(...[1, 7, 30].map((n) => {
-    const b = el('button', n === length ? 'on' : '', PERIOD[n]);
+    const b = el('button', n === length ? 'on' : '', n === 1 ? 'Hoje' : PERIOD[n]);
+    b.setAttribute('aria-pressed', String(n === length));
     b.addEventListener('click', () => { length = n; render(); });
     return b;
   }));
 
-  $('period').textContent = length === 1 ? 'Nas redes hoje' : `Nas redes em ${length} dias`;
-  bigTime($('total'), report.total);
+  $('total').textContent = short(report.total);
   renderDelta(report);
+  $('finished').textContent = report.finished;
+  $('procrastinated').textContent = report.procrastinating;
+  $('insight').textContent = insight(report);
+
   $('daysCard').hidden = length === 1;
+  $('duo').classList.toggle('single', length === 1);
   const max = Math.max(1, ...report.perDay.map((d) => d.ms));
+  const week = report.perDay.length <= 7;
   $('plot').replaceChildren(...report.perDay.map((d, i) => {
     const col = el('div', i === report.perDay.length - 1 ? 'col today' : 'col');
     col.tabIndex = 0;
     const text = `${shortDate(d.date)} · ${D.formatDuration(d.ms)}`;
     col.setAttribute('aria-label', text);
     const bar = el('div', 'bar');
-    bar.style.height = Math.max(1, (100 * d.ms) / max) + '%';
+    // 85% deixa espaço para o valor escrito em cima.
+    bar.style.height = Math.max(1, (85 * d.ms) / max) + '%';
     bar.style.animationDelay = i * (300 / length) + 'ms';
+    if (week) col.appendChild(el('span', 'v', short(d.ms)));
     col.appendChild(bar);
     tooltip(col, text);
     return col;
   }));
-  $('first').textContent = shortDate(report.perDay[0].date);
+  const day = (d, i) => (i === report.perDay.length - 1 ? 'hoje'
+    : `${d.date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')} ${d.date.getDate()}`);
+  $('axis').className = week ? 'axis' : 'axis ends';
+  $('axis').replaceChildren(...(week
+    ? report.perDay.map((d, i) => el('span', null, day(d, i)))
+    : [el('span', null, shortDate(report.perDay[0].date)), el('span', null, 'hoje')]));
 
-  $('ranking').replaceChildren(...(report.ranking.length ? report.ranking.slice(0, 6).map((r, i) => {
-    const row = el('div', 'row');
-    row.style.animationDelay = 60 * i + 'ms';
-    row.append(el('strong', i === 0 && r.ms ? 'accent' : null, D.siteLabel(r.site)),
-      el('small', null, `terminei ${r.finished} · procrastinei ${r.procrastinating}`),
-      el('span', 'time', short(r.ms)));
+  $('ranking').replaceChildren(...(report.ranking.length ? report.ranking.map((r) => {
+    const row = el('tr');
+    const name = el('td', null, D.siteLabel(r.site));
+    const share = el('span', 'share');
+    share.style.width = `${report.total ? (100 * r.ms) / report.total : 0}%`;
+    name.appendChild(share);
+    row.append(name, el('td', null, short(r.ms)), el('td', null, r.finished), el('td', null, r.procrastinating));
     return row;
-  }) : [el('div', 'row soft', 'Nada medido neste período ainda.')]));
-
-  $('choices').replaceChildren(...[[report.finished, 'terminei', ''], [report.procrastinating, 'procrastinei', 'bad']].map(([n, label, cls]) => {
-    const d = el('div', cls);
-    d.append(el('b', null, n), el('span', null, label));
-    return d;
-  }));
+  }) : [(() => {
+    const row = el('tr');
+    const cell = el('td', null, 'Nada medido neste período ainda.');
+    cell.colSpan = 4;
+    row.appendChild(cell);
+    return row;
+  })()]));
 }
 
 async function load() {
@@ -112,4 +126,4 @@ async function load() {
 load();
 // Atualiza ao voltar para a aba, sem repetir as animações a cada medição.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-chrome.storage.onChanged.addListener((changes) => { if (changes.theme) load(); });
+chrome.storage.onChanged.addListener((changes) => { if (changes.theme || changes.customSites) load(); });

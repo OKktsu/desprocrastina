@@ -1,11 +1,9 @@
 package app.desprocrastina
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TextField
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedTextField
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -97,28 +95,26 @@ fun Help(onFocus: () -> Unit) {
         prefs.chosenConfig = next
     }
 
-    var plan by rememberSaveable { mutableStateOf(false) }
     var times by rememberSaveable { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 28.dp),
-        contentPadding = PaddingValues(vertical = 32.dp),
+        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item { Text("Só o primeiro passo.", Modifier.padding(bottom = 8.dp), style = huge(48)) }
+        if (running) item { LineButton("Voltar para a tela de foco", onClick = onFocus) }
         item {
-            Text("Começar", color = muted)
-            Text("Só o\nprimeiro\npasso.", Modifier.padding(top = 40.dp, bottom = 32.dp), style = huge(64))
-        }
-        if (running) item { LineButton("Voltar para a tela de foco", Modifier.padding(bottom = 24.dp), onFocus) }
-        item {
-            Field("Qual é ele?", step) { step = it; prefs.planStep = it }
-            Toggle("Planejar melhor", plan) { plan = !plan }
-            if (plan) {
-                Field("Qual é a tarefa?", task) { task = it; prefs.planTask = it }
-                Field("Quando e onde?", whenWhere) { whenWhere = it; prefs.planWhen = it }
+            Block(title = "O que você vai fazer? (opcional)") {
+                Field("Tarefa", "ex.: estudar para a prova", task) { task = it; prefs.planTask = it }
+                Field("Primeira ação (2 minutos)", "ex.: abrir o PDF", step) { step = it; prefs.planStep = it }
+                Field("Onde", "ex.: na mesa, celular longe", whenWhere) { whenWhere = it; prefs.planWhen = it }
             }
-            SolidButton("Começar · 5 min", Modifier.padding(top = 16.dp)) { start(QUICK) }
-            LineButton("Pomodoro ${config.focus} / ${config.shortBreak}", Modifier.padding(top = 12.dp)) { start(config) }
+        }
+        item { SolidButton("Começar · 5 min") { start(QUICK) } }
+        item { LineButton("Pomodoro ${config.focus} / ${config.shortBreak}") { start(config) } }
+        item {
             Toggle("Ajustar tempos", times) { times = !times }
             if (times) {
                 Stepper("Foco", config.focus, "min", 5..120, 5) { set(config.copy(focus = it)) }
@@ -126,7 +122,6 @@ fun Help(onFocus: () -> Unit) {
                 Stepper("Pausa longa", config.longBreak, "min", 5..60, 5) { set(config.copy(longBreak = it)) }
                 Stepper("Ciclos", config.rounds, "", 1..8, 1) { set(config.copy(rounds = it)) }
             }
-            Spacer(Modifier.height(32.dp))
         }
         items(ARTICLES, key = { it.first }) { (title, paragraphs) -> Article(title, paragraphs) }
     }
@@ -142,20 +137,21 @@ private fun Toggle(label: String, open: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit) {
+private fun Field(label: String, example: String, value: String, onChange: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    TextField(
-        value, onChange,
-        label = { Text(label) },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.fillMaxWidth(),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            unfocusedIndicatorColor = colors.outline,
-        ),
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value, onChange,
+            placeholder = { Text(example, color = colors.onSurfaceVariant) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = colors.background,
+                unfocusedContainerColor = colors.background,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -171,12 +167,8 @@ private fun Stepper(label: String, value: Int, unit: String, range: IntRange, st
 @Composable
 private fun Article(title: String, paragraphs: List<String>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-    Column(
-        Modifier.fillMaxWidth().animateContentSize().clickable { open = !open }.padding(vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(title + if (open) "  ↓" else "  →", style = MaterialTheme.typography.titleLarge)
+    Block(Modifier.animateContentSize().clickable { open = !open }) {
+        Text(title + if (open) "  ↓" else "  →", fontWeight = FontWeight.SemiBold)
         if (open) paragraphs.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

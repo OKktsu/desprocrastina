@@ -41,6 +41,7 @@
     .track { height: 3px; flex-shrink: 0; background: var(--line); }
     .track i { display: block; height: 3px; background: var(--primary); transition: width .3s linear; }
     .step { font-size: clamp(26px, 3vw, 56px); font-weight: 600; line-height: 1.15; margin-bottom: 8px; }
+    .today { margin-top: 24px; }
     .msg { color: var(--muted); margin-top: 24px; min-height: 3em; transition: opacity .35s ease; }
     button { min-height: 64px; margin-top: 12px; border-radius: var(--radius); font: 600 18px 'Inter Tight', system-ui, sans-serif; cursor: pointer; }
     @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 32px; } }
@@ -214,9 +215,14 @@
     const track = el('div', 'track');
     const fill = el('i');
     track.appendChild(fill);
+    const today = el('p', 'label today');
+    chrome.storage.local.get('stats').then(({ stats }) => {
+      const { total } = D.summarize(stats, new Date(), 1);
+      if (total >= 60000) today.textContent = `Hoje: ${D.formatDuration(total)} nas redes.`;
+    });
     mount(
       [el('div', 'label', focus ? 'Foco do Pomodoro' : `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`), counter.box],
-      [...(step ? [el('p', 'step', step)] : []), message],
+      [...(step ? [el('p', 'label', 'Sua primeira ação'), el('p', 'step', step)] : []), message, today],
       track,
     );
     countdownEl = counter; // depois do mount(), que zera o estado anterior
