@@ -13,12 +13,31 @@
     { id: 'youtube', label: 'YouTube', hosts: ['youtube.com'], defaultOn: false },
   ];
 
-  function siteForHost(hostname) {
+  /** Site que a própria pessoa adicionou. `id` leva o prefixo "c:" para não colidir com os conhecidos. */
+  const customSite = (host) => ({ id: 'c:' + host, label: host, hosts: [host], custom: true, defaultOn: true });
+
+  const allSites = (custom) => SITES.concat((custom || []).map(customSite));
+
+  function siteForHost(hostname, custom) {
     const h = String(hostname).toLowerCase();
-    return SITES.find((s) => s.hosts.some((d) => h === d || h.endsWith('.' + d))) || null;
+    return allSites(custom).find((s) => s.hosts.some((d) => h === d || h.endsWith('.' + d))) || null;
   }
 
-  const api = { SITES, siteForHost };
+  /** "https://www.Exemplo.com/pagina" → "exemplo.com"; null se não parecer um site. */
+  function parseHost(input) {
+    const text = String(input || '').trim();
+    if (!text) return null;
+    let url;
+    try { url = new URL(text.includes('://') ? text : 'https://' + text); } catch (_) { return null; }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    const host = url.hostname.replace(/\.$/, '').replace(/^www\./, '');
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : null;
+  }
+
+  const matchPattern = (host) => `*://*.${host}/*`;
+  const siteLabel = (id) => (id.startsWith('c:') ? id.slice(2) : (SITES.find((s) => s.id === id) || { label: id }).label);
+
+  const api = { SITES, allSites, siteForHost, parseHost, matchPattern, siteLabel };
   root.Desprocrastina = Object.assign(root.Desprocrastina || {}, api);
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -11,7 +11,6 @@ function el(tag, cls, text) {
 }
 
 const shortDate = (d) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-const labelOf = (id) => (D.SITES.find((s) => s.id === id) || { label: id }).label;
 
 function tooltip(target, text) {
   const tip = $('tip');
@@ -71,7 +70,7 @@ function render() {
   $('ranking').replaceChildren(...(top ? report.ranking.map((r) => {
     const row = el('div', 'row');
     const head = el('div');
-    head.append(el('span', null, labelOf(r.site)), el('span', 'soft', D.formatDuration(r.ms)));
+    head.append(el('span', null, D.siteLabel(r.site)), el('span', 'soft', D.formatDuration(r.ms)));
     const track = el('div', 'track');
     const bar = el('div', 'bar');
     bar.style.width = Math.max(1, (100 * r.ms) / top.ms) + '%';

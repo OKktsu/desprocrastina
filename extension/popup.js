@@ -22,6 +22,7 @@ function renderStatus() {
 }
 
 function render() {
+  renderCustom();
   D.themeVars(D.themeById(state.theme)).forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
   renderStatus();
   themesEl.replaceChildren(...D.THEMES.map((t) => {
@@ -63,6 +64,74 @@ function render() {
     return label;
   }));
 }
+
+// ---- Meus sites ----
+const customEl = document.getElementById('custom');
+const hostInput = document.getElementById('host');
+const errorEl = document.getElementById('addError');
+
+/** O Chrome pergunta à pessoa; a janela pode até fechar, e o background.js cuida do resto. */
+const askAccess = (host) => chrome.permissions.request({ origins: [D.matchPattern(host)] });
+
+async function renderCustom() {
+  const rows = await Promise.all(state.customSites.map(async (host) => {
+    const granted = await chrome.permissions.contains({ origins: [D.matchPattern(host)] });
+    const id = 'c:' + host;
+    const row = document.createElement('div');
+    row.className = 'site';
+    const name = document.createElement('span');
+    name.textContent = host;
+    row.appendChild(name);
+
+    if (granted) {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!state.enabled[id];
+      box.setAttribute('aria-label', 'Monitorar ' + host);
+      box.addEventListener('change', async () => {
+        await chrome.storage.local.set({ enabled: Object.assign({}, state.enabled, { [id]: box.checked }) });
+        load();
+      });
+      row.appendChild(box);
+    } else {
+      const allow = document.createElement('button');
+      allow.className = 'allow';
+      allow.textContent = 'Autorizar';
+      allow.addEventListener('click', async () => { await askAccess(host); load(); });
+      row.appendChild(allow);
+    }
+
+    const remove = document.createElement('button');
+    remove.textContent = '✕';
+    remove.title = 'Remover ' + host;
+    remove.setAttribute('aria-label', 'Remover ' + host);
+    remove.addEventListener('click', async () => {
+      const enabled = Object.assign({}, state.enabled);
+      delete enabled[id];
+      await chrome.storage.local.set({ customSites: state.customSites.filter((h) => h !== host), enabled });
+      load();
+    });
+    row.appendChild(remove);
+    return row;
+  }));
+  customEl.replaceChildren(...rows);
+}
+
+document.getElementById('add').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  errorEl.textContent = '';
+  const host = D.parseHost(hostInput.value);
+  if (!host) { errorEl.textContent = 'Digite um endereço como exemplo.com.'; return; }
+  if (D.siteForHost(host, state.customSites)) { errorEl.textContent = 'Esse site já está na lista.'; return; }
+  hostInput.value = '';
+  // Salva antes de pedir: se a janela fechar no meio, o site não se perde.
+  // O pedido precisa sair direto do clique, por isso não há await antes dele.
+  const saved = chrome.storage.local.set({ customSites: [...state.customSites, host] });
+  const asked = askAccess(host);
+  await saved;
+  await asked;
+  load();
+});
 
 load();
 setInterval(renderStatus, 1000);

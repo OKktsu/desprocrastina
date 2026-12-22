@@ -22,6 +22,11 @@ Escuro, Menta, Areia e Índigo, escolhidos na tela do app e na janela do ícone 
 As cores ficam em `core/.../Themes.kt` e `extension/themes.js`; mantenha os dois iguais.
 Design: https://www.figma.com/design/I4uvYVbaEz6I6CrNGKtF5m
 
+## Meus sites
+
+Na janela do ícone da extensão dá para adicionar qualquer site (vale o domínio inteiro, com subdomínios).
+O Chrome pede autorização para cada um. No celular isso ainda não existe.
+
 ## Painel de uso
 
 Tempo por app (celular, aba "Painel") e por site (Chrome, botão na janela do ícone): hoje, 7 e 30 dias, e quantas vezes

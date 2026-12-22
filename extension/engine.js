@@ -20,7 +20,9 @@
       theme: root.Desprocrastina.themeById(raw.theme).id,
       blockMinutes: Number(raw.blockMinutes) > 0 ? Number(raw.blockMinutes) : d.blockMinutes,
       graceMinutes: Number(raw.graceMinutes) > 0 ? Number(raw.graceMinutes) : d.graceMinutes,
-      enabled: Object.assign(d.enabled, raw.enabled || {}),
+      // Sites próprios começam ligados.
+      enabled: Object.assign(d.enabled, Object.fromEntries((raw.customSites || []).map((h) => ['c:' + h, true])), raw.enabled || {}),
+      customSites: Array.isArray(raw.customSites) ? raw.customSites : [],
       blockedUntil: Number(raw.blockedUntil) || 0,
       allowedUntil: Object.assign({}, raw.allowedUntil || {}),
     };

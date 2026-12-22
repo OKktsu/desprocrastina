@@ -77,3 +77,15 @@ test('estatísticas: soma por dia e site, ranking e descarte do que é antigo', 
   assert.equal(S.summarize(stats, today, 1).total, 11 * MIN);
   assert.equal(S.formatDuration(125 * MIN), '2 h 05 min');
 });
+
+test('meus sites: entende o endereço digitado, casa subdomínios e começa ligado', () => {
+  assert.equal(D.parseHost('https://www.Exemplo.com/pagina?x=1'), 'exemplo.com');
+  assert.equal(D.parseHost('  ge.globo.com '), 'ge.globo.com');
+  for (const bad of ['', 'exemplo', 'a b.com', 'chrome://extensions', 'ftp://a.com']) assert.equal(D.parseHost(bad), null, bad);
+  assert.equal(D.siteForHost('m.exemplo.com', ['exemplo.com']).id, 'c:exemplo.com');
+  assert.equal(D.siteForHost('outroexemplo.com', ['exemplo.com']), null);
+  const s = E.normalize({ customSites: ['exemplo.com'] });
+  assert.equal(E.decide(s, 'c:exemplo.com', NOW).type, 'prompt');
+  assert.equal(E.decide(E.normalize({}), 'c:exemplo.com', NOW).type, 'ignore'); // removido
+  assert.equal(D.siteLabel('c:exemplo.com'), 'exemplo.com');
+});

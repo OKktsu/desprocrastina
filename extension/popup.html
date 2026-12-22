@@ -22,6 +22,16 @@
     .chips button { padding: 6px 10px; border: 1.5px solid var(--line); border-radius: var(--chip-radius);
       background: transparent; color: var(--muted); cursor: pointer; }
     .chips button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    form { display: flex; gap: 6px; margin-top: 8px; }
+    #host { flex: 1; min-width: 0; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: min(var(--radius), 12px);
+      background: var(--surface); color: var(--text); }
+    form button { padding: 8px 12px; border: 0; border-radius: min(var(--radius), 12px); background: var(--primary);
+      color: var(--on-primary); font-weight: 600; cursor: pointer; }
+    #addError { color: var(--alert); font-size: 12px; margin-top: 6px; }
+    .site { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+    .site span { flex: 1; min-width: 0; }
+    .site button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; font-size: 13px; }
+    .site button.allow { color: var(--alert); font-weight: 600; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
     .chips button.on .dot { outline: 1.5px solid var(--on-primary); }
     label { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; cursor: pointer; }
@@ -43,6 +53,13 @@
   <div class="chips" id="themes"></div>
   <h2>Redes monitoradas</h2>
   <div id="sites"></div>
+  <h2>Meus sites</h2>
+  <div id="custom"></div>
+  <form id="add">
+    <input id="host" type="text" placeholder="ex.: globo.com" autocomplete="off" spellcheck="false" aria-label="Endereço do site">
+    <button type="submit">Bloquear</button>
+  </form>
+  <div id="addError" role="alert"></div>
   <script src="sites.js"></script>
   <script src="themes.js"></script>
   <script src="engine.js"></script>

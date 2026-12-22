@@ -1,9 +1,13 @@
 // Roda nas redes sociais: pergunta, bloqueia e mostra a contagem regressiva.
 // A interface usa só APIs do DOM (nada de innerHTML) e Shadow DOM para o CSS do site não interferir.
-(function () {
+(async function () {
+  // Pode ser injetado de novo numa aba já aberta quando um site é adicionado.
+  if (self.desprocrastinaRunning) return;
+  self.desprocrastinaRunning = true;
   const D = self.Desprocrastina;
-  const site = D.siteForHost(location.hostname);
-  if (!site) return;
+  const { customSites } = await chrome.storage.local.get('customSites');
+  const site = D.siteForHost(location.hostname, customSites);
+  if (!site) { self.desprocrastinaRunning = false; return; }
 
   let mode = 'ignore'; // 'ignore' | 'prompt' | 'blocked'
   let host = null;
