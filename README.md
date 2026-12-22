@@ -45,6 +45,11 @@ Aba "Ajuda" no app e botão "Pomodoro e ajuda" na extensão:
 
 Durante o foco as redes monitoradas ficam bloqueadas; na pausa, liberadas.
 
+## Visual
+
+Preto, um laranja só, números gigantes e linhas finas no lugar de cartões. Fonte Inter Tight (licença OFL, em
+`extension/fonts/OFL.txt`). Os outros temas trocam só as cores.
+
 ## Privacidade
 
 Tudo local. O serviço só lê o nome do pacote do app em primeiro plano; `canRetrieveWindowContent=false`.

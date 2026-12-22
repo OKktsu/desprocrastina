@@ -1,11 +1,16 @@
 package app.desprocrastina
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,13 +22,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -98,67 +97,65 @@ fun Help(onFocus: () -> Unit) {
         prefs.chosenConfig = next
     }
 
+    var plan by rememberSaveable { mutableStateOf(false) }
+    var times by rememberSaveable { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 28.dp),
+        contentPadding = PaddingValues(vertical = 32.dp),
     ) {
         item {
-            Column {
-                Text("O começo é o mais difícil", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Você não precisa terminar agora. Só começar.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text("Começar", color = muted)
+            Text("Só o\nprimeiro\npasso.", Modifier.padding(top = 40.dp, bottom = 32.dp), style = huge(64))
         }
-        if (running) item {
-            OutlinedButton(onClick = onFocus, modifier = Modifier.fillMaxWidth()) { Text("Voltar para a tela de foco") }
-        }
+        if (running) item { LineButton("Voltar para a tela de foco", Modifier.padding(bottom = 24.dp), onFocus) }
         item {
-            Section("Só 5 minutos", highlight = true) {
-                Text("Comece sem compromisso de continuar. As redes ficam bloqueadas enquanto isso.")
-                Button(onClick = { start(QUICK) }) { Text("Começar 5 minutos") }
+            Field("Qual é ele?", step) { step = it; prefs.planStep = it }
+            Toggle("Planejar melhor", plan) { plan = !plan }
+            if (plan) {
+                Field("Qual é a tarefa?", task) { task = it; prefs.planTask = it }
+                Field("Quando e onde?", whenWhere) { whenWhere = it; prefs.planWhen = it }
             }
-        }
-        item {
-            Section("Planeje o começo") {
-                Field("1. Qual é a tarefa?", task) { task = it; prefs.planTask = it }
-                Field("2. Primeiro passo, bem pequeno", step) { step = it; prefs.planStep = it }
-                Field("3. Quando e onde?", whenWhere) { whenWhere = it; prefs.planWhen = it }
-                Button(onClick = { start(QUICK) }, enabled = step.isNotBlank()) { Text("Começar por esse passo") }
-            }
-        }
-        item {
-            Section("Pomodoro") {
-                Text("Foco, pausa, foco. Escolha os tempos.")
+            SolidButton("Começar · 5 min", Modifier.padding(top = 16.dp)) { start(QUICK) }
+            LineButton("Pomodoro ${config.focus} / ${config.shortBreak}", Modifier.padding(top = 12.dp)) { start(config) }
+            Toggle("Ajustar tempos", times) { times = !times }
+            if (times) {
                 Stepper("Foco", config.focus, "min", 5..120, 5) { set(config.copy(focus = it)) }
                 Stepper("Pausa curta", config.shortBreak, "min", 1..60, 1) { set(config.copy(shortBreak = it)) }
                 Stepper("Pausa longa", config.longBreak, "min", 5..60, 5) { set(config.copy(longBreak = it)) }
                 Stepper("Ciclos", config.rounds, "", 1..8, 1) { set(config.copy(rounds = it)) }
-                Button(onClick = { start(config) }) { Text("Iniciar Pomodoro") }
             }
+            Spacer(Modifier.height(32.dp))
         }
-        item { Text("Entenda", style = MaterialTheme.typography.titleMedium) }
         items(ARTICLES, key = { it.first }) { (title, paragraphs) -> Article(title, paragraphs) }
     }
 }
 
 @Composable
-private fun Section(title: String, highlight: Boolean = false, content: @Composable () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = if (highlight) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            content()
-        }
-    }
+private fun Toggle(label: String, open: Boolean, onClick: () -> Unit) {
+    Text(
+        (if (open) "▾  " else "▸  ") + label,
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
 private fun Field(label: String, value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    val colors = MaterialTheme.colorScheme
+    TextField(
+        value, onChange,
+        label = { Text(label) },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.fillMaxWidth(),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            unfocusedIndicatorColor = colors.outline,
+        ),
+    )
 }
 
 @Composable
@@ -174,13 +171,12 @@ private fun Stepper(label: String, value: Int, unit: String, range: IntRange, st
 @Composable
 private fun Article(title: String, paragraphs: List<String>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Card(
-        Modifier.fillMaxWidth().animateContentSize().clickable { open = !open },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    Column(
+        Modifier.fillMaxWidth().animateContentSize().clickable { open = !open }.padding(vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text((if (open) "▾  " else "▸  ") + title, style = MaterialTheme.typography.titleMedium)
-            if (open) paragraphs.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
+        Text(title + if (open) "  ↓" else "  →", style = MaterialTheme.typography.titleLarge)
+        if (open) paragraphs.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

@@ -21,8 +21,10 @@ function render() {
   const left = now.endsAt - Date.now();
   if (Date.now() - messageAt > 15000) { message = D.nextMessage(message); messageAt = Date.now(); }
   $('focus').classList.toggle('rest', rest);
-  $('phase').textContent = rest ? 'Hora de descansar' : now.rounds === 1 ? 'Foco' : `Foco · ${now.round} de ${now.rounds}`;
-  $('time').textContent = D.formatRemaining(left);
+  $('phase').textContent = rest ? 'hora de descansar' : now.rounds === 1 ? 'foco' : `foco ${now.round} / ${now.rounds}`;
+  const [min, sec] = D.formatRemaining(left).split(':');
+  $('time').replaceChildren(...[min, sec].map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+  $('time').setAttribute('aria-label', `${min} minutos e ${sec} segundos`);
   $('fill').style.width = `${Math.min(100, (100 * left) / (now.minutes * 60000))}%`;
   $('task').textContent = rest ? now.phase.instruction : state.plan.step || state.plan.task || 'Faça uma coisa só.';
   const text = rest ? 'O próximo foco começa sozinho.' : message;
@@ -71,7 +73,6 @@ inputs.forEach((input) => input.addEventListener('change', async () => {
   await chrome.storage.local.set({ pomodoroConfig: config });
 }));
 $('start').addEventListener('click', () => start(config));
-$('quick').addEventListener('click', () => start(D.QUICK_CONFIG));
 $('plan').addEventListener('submit', async (event) => {
   event.preventDefault();
   const plan = { task: $('task-input').value.trim(), step: $('step-input').value.trim(), when: $('when-input').value.trim() };

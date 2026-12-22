@@ -2,11 +2,10 @@ package app.desprocrastina
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.util.TypedValue
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
@@ -24,56 +23,17 @@ import app.desprocrastina.core.nextMessage
 private fun color(hex: String) = Color.parseColor(hex)
 private fun Context.px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
 
-/** Anel aberto usado como logo e, maior, como contagem regressiva. */
-class RingView(context: Context, private val theme: Theme, private val thickness: Float) : View(context) {
-    var fraction = 0.82f
+/** Linha fina que esvazia junto com a contagem. */
+class LineView(context: Context, private val theme: Theme) : View(context) {
+    var fraction = 1f
         set(value) { field = value; invalidate() }
-    var label: String? = null
-        set(value) { field = value; invalidate() }
-
-    /** 0 → 1 enquanto o anel se desenha. */
-    private var reveal = 1f
-    private var drawing: ValueAnimator? = null
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (!ValueAnimator.areAnimatorsEnabled()) return // "remover animações" ligado no sistema
-        reveal = 0f
-        drawing = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 900
-            startDelay = 120
-            interpolator = DecelerateInterpolator(2f)
-            addUpdateListener { reveal = it.animatedValue as Float; invalidate() }
-            start()
-        }
-    }
-
-    override fun onDetachedFromWindow() {
-        drawing?.cancel()
-        super.onDetachedFromWindow()
-    }
-
-    private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.DEFAULT_BOLD
-        color = color(theme.text)
-    }
+    private val paint = Paint()
 
     override fun onDraw(canvas: Canvas) {
-        val stroke = width * thickness
-        arc.strokeWidth = stroke
-        val box = RectF(stroke / 2, stroke / 2, width - stroke / 2, height - stroke / 2)
-        if (label != null) {
-            arc.color = color(theme.line)
-            canvas.drawArc(box, -90f, 360f * reveal, false, arc)
-        }
-        arc.color = color(theme.primary)
-        canvas.drawArc(box, -90f, 360f * fraction * reveal, false, arc)
-        label?.let {
-            txt.textSize = width * 0.24f
-            canvas.drawText(it, width / 2f, height / 2f - (txt.ascent() + txt.descent()) / 2, txt)
-        }
+        paint.color = color(theme.line)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        paint.color = color(theme.primary)
+        canvas.drawRect(0f, 0f, width * fraction, height.toFloat(), paint)
     }
 }
 
@@ -121,16 +81,15 @@ private fun TextView.revealWords(phrase: String) {
     }
 }
 
-/** Frase de apoio num cartão. */
-private fun Context.messageCard(theme: Theme) = label(theme, "", 15f, theme.text).apply {
+/** Largura toda da coluna. */
+private fun Context.wide(top: Int = 0, height: Int = LinearLayout.LayoutParams.WRAP_CONTENT) =
+    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height).apply { topMargin = px(top) }
+
+/** Frase de apoio, sem cartão. */
+private fun Context.message(theme: Theme) = label(theme, "", 17f, theme.muted).apply {
     revealWords(nextMessage())
-    background = GradientDrawable().apply {
-        setColor(color(theme.surface))
-        cornerRadius = px(theme.buttonRadius.coerceAtMost(20)).toFloat()
-    }
-    setPadding(px(18), px(14), px(18), px(14))
-    layoutParams = LinearLayout.LayoutParams(px(312), LinearLayout.LayoutParams.WRAP_CONTENT)
-        .apply { topMargin = px(8); bottomMargin = px(8) }
+    minLines = 3
+    layoutParams = wide(16)
 }
 
 /** Troca a frase, de novo palavra por palavra. */
@@ -138,65 +97,69 @@ fun TextView.showNextMessage() = revealWords(nextMessage(text.toString()))
 
 private fun Context.screen(theme: Theme) = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
-    gravity = Gravity.CENTER
+    gravity = Gravity.CENTER_VERTICAL
     setBackgroundColor(color(theme.bg))
-    setPadding(px(24), px(32), px(24), px(32))
+    setPadding(px(28), px(48), px(28), px(32))
     // Engole toques pra não vazarem pro app de baixo.
     isClickable = true
 }
 
-private fun Context.label(theme: Theme, value: String, size: Float, hex: String, title: Boolean = false) =
+private fun Context.label(theme: Theme, value: String, size: Float, hex: String, weight: Int = 400) =
     TextView(this).apply {
         text = value
         textSize = size
+        typeface = inter(weight)
         setTextColor(color(hex))
-        gravity = Gravity.CENTER
-        if (title) typeface = Typeface.create(if (theme.serifTitles) Typeface.SERIF else Typeface.DEFAULT, Typeface.BOLD)
-        setPadding(0, px(6), 0, px(6))
+        includeFontPadding = false
+        setLineSpacing(0f, if (size >= 40f) 0.92f else 1.25f)
+        layoutParams = wide()
     }
 
 /** `filled` = botão principal; senão, só contorno. */
-private fun Context.button(theme: Theme, value: String, hex: String, filled: Boolean, onClick: () -> Unit) =
+private fun Context.button(theme: Theme, value: String, filled: Boolean, onClick: () -> Unit) =
     Button(this).apply {
         text = value
         isAllCaps = false
-        textSize = 17f
+        textSize = 18f
+        typeface = inter(600)
         stateListAnimator = null
-        setTextColor(color(if (filled) theme.onPrimary else hex))
+        setTextColor(color(if (filled) theme.onPrimary else theme.text))
         background = GradientDrawable().apply {
             cornerRadius = px(theme.buttonRadius).toFloat()
-            if (filled) setColor(color(hex)) else setStroke(px(2), color(hex))
+            if (filled) setColor(color(theme.primary)) else setStroke(px(1), color(theme.line))
         }
-        setPadding(px(24), px(16), px(24), px(16))
-        layoutParams = LinearLayout.LayoutParams(px(312), LinearLayout.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = px(12) }
         setOnClickListener { onClick() }
+        layoutParams = wide(12, context.px(60))
     }
 
 fun Context.promptScreen(theme: Theme, onFinished: () -> Unit, onProcrastinating: () -> Unit): View =
     screen(theme).apply {
-        addView(RingView(context, theme, 0.18f), LinearLayout.LayoutParams(px(56), px(56)).apply { bottomMargin = px(12) })
-        addView(label(theme, "Você terminou sua atividade?", 28f, theme.text, title = true))
-        addView(label(theme, "Seja sincero: abrir isso agora é descanso merecido ou fuga?", 15f, theme.muted))
-        addView(messageCard(theme))
-        addView(button(theme, "Sim, terminei", theme.primary, true, onFinished))
-        addView(button(theme, "Estou procrastinando", theme.alert, false, onProcrastinating))
+        addView(label(theme, "Você terminou sua atividade?", 48f, theme.text, 800))
+        addView(label(theme, "Seja sincero: abrir isso agora é descanso merecido ou fuga?", 18f, theme.text), wide(24))
+        addView(message(theme))
+        addView(button(theme, "Sim, terminei", true, onFinished))
+        addView(button(theme, "Estou procrastinando", false, onProcrastinating))
         animateIn()
     }
 
-/** Tela de bloqueio; quem a usa atualiza o `ring` a cada segundo. */
-class BlockedScreen(val view: View, val ring: RingView, val message: TextView)
+/** Tela de bloqueio; quem a usa atualiza o relógio e a linha. */
+class BlockedScreen(val view: View, val clock: TextView, val line: LineView, val message: TextView)
 
 fun Context.blockedScreen(theme: Theme, title: String, step: String, onHome: () -> Unit): BlockedScreen {
-    val ring = RingView(this, theme, 0.05f).apply { label = "" }
-    val message = messageCard(theme)
+    val clock = label(theme, "", 120f, theme.text, 300).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 120f) // não cresce com a fonte do sistema: o botão precisa caber
+        setLineSpacing(0f, 0.85f)
+    }
+    val line = LineView(this, theme)
+    val message = message(theme)
     val root = screen(theme).apply {
-        addView(label(theme, title, 26f, theme.text, title = true))
-        addView(ring, LinearLayout.LayoutParams(px(200), px(200)).apply { topMargin = px(16); bottomMargin = px(16) })
-        if (step.isNotBlank()) addView(label(theme, "Seu primeiro passo: $step", 16f, theme.text))
+        addView(label(theme, title, 15f, theme.muted))
+        addView(clock, wide(16))
+        addView(line, wide(32, px(3)))
+        if (step.isNotBlank()) addView(label(theme, step, 18f, theme.text, 600), wide(24))
         addView(message)
-        addView(button(theme, "Ir para o início", theme.primary, false, onHome))
+        addView(button(theme, "Ir para o início", false, onHome))
         animateIn()
     }
-    return BlockedScreen(root, ring, message)
+    return BlockedScreen(root, clock, line, message)
 }

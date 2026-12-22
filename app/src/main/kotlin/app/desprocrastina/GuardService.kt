@@ -143,13 +143,13 @@ class GuardService : AccessibilityService() {
                     return
                 }
                 val secs = (left + 999) / 1000
-                screen.ring.label = "%d:%02d".format(secs / 60, secs % 60)
-                screen.ring.fraction = (left.toFloat() / total).coerceAtMost(1f)
+                screen.clock.text = "%02d\n%02d".format(secs / 60, secs % 60)
+                screen.line.fraction = (left.toFloat() / total).coerceAtMost(1f)
                 if (System.currentTimeMillis() >= messageAt) {
                     screen.message.showNextMessage()
                     messageAt += MESSAGE_EVERY_MS
                 }
-                handler.postDelayed(this, 100) // passo curto: o anel anda suave
+                handler.postDelayed(this, 100) // passo curto: a linha anda suave
             }
         }
         tick = update

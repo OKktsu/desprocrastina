@@ -24,81 +24,52 @@
   const CSS = `
     :host { all: initial; }
     .wrap { position: fixed; inset: 0; z-index: 2147483647; background: var(--bg); color: var(--text);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 32px; box-sizing: border-box; text-align: center;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    .step { color: var(--text); font-weight: 600; margin-bottom: 12px; }
-    h1 { margin: 0 0 8px; font-size: 30px; font-family: var(--title-font); }
-    p { margin: 0 0 24px; font-size: 16px; color: var(--muted); max-width: 420px; }
-    svg { margin-bottom: 16px; }
-    .big { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; fill: var(--text); }
-    button { width: min(400px, 100%); margin-top: 12px; padding: 16px; border-radius: var(--radius);
-      font: 600 17px system-ui, sans-serif; cursor: pointer; border: 2px solid; }
+      display: flex; flex-direction: column; align-items: center; overflow: hidden auto; padding: 32px 28px; box-sizing: border-box;
+      font-family: 'Inter Tight', system-ui, sans-serif; animation: fade .22s ease-out both; }
+    .col { width: min(520px, 100%); min-height: 100%; display: flex; flex-direction: column; justify-content: safe center; }
+    .col > * { flex-shrink: 0; animation: rise .38s ease-out both; }
+    .col > :nth-child(2) { animation-delay: .07s; }
+    .col > :nth-child(3) { animation-delay: .14s; }
+    .col > :nth-child(4) { animation-delay: .21s; }
+    .col > :nth-child(5) { animation-delay: .28s; }
+    .col > :nth-child(6) { animation-delay: .35s; }
+    h1 { margin: 0 0 24px; font-size: clamp(48px, 10vw, 72px); font-weight: 800; line-height: .98; letter-spacing: -.03em; }
+    p { margin: 0; font-size: 18px; line-height: 1.5; }
+    .label { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+    .clock { font-size: min(38vw, 26vh, 220px); font-weight: 300; line-height: .95; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .clock span { display: block; }
+    .track { height: 3px; background: var(--line); margin: 32px 0; }
+    .track i { display: block; height: 3px; background: var(--primary); transition: width .3s linear; }
+    .step { font-weight: 600; margin-bottom: 12px; }
+    .msg { color: var(--muted); margin-top: 24px; min-height: 3em; transition: opacity .35s ease; }
+    button { min-height: 60px; margin-top: 12px; border-radius: var(--radius); font: 600 18px 'Inter Tight', system-ui, sans-serif; cursor: pointer; }
+    .ok { margin-top: 32px; border: 0; background: var(--primary); color: var(--on-primary); }
+    .bad { background: transparent; border: 1px solid var(--line); color: var(--text); }
+    button:hover { filter: brightness(1.1); }
     .word { display: inline-block; white-space: pre; animation: word .45s ease-out both; }
     @keyframes word { from { opacity: 0; transform: translateY(6px); } }
-    @media (prefers-reduced-motion: reduce) { .word { animation: none; } }
-    .ok { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-    .bad { background: transparent; border-color: var(--alert); color: var(--alert); }
-    button:hover { filter: brightness(1.08); }
-    button { transition: transform .15s ease, filter .15s ease; }
-    button:hover { transform: translateY(-2px); }
-    button:active { transform: scale(.98); }
-    .msg { margin: 0 0 16px; padding: 14px 18px; width: min(400px, 100%); box-sizing: border-box;
-      background: var(--surface); color: var(--text); border-radius: min(var(--radius), 20px);
-      transition: opacity .35s ease; }
-    .wrap { overflow: hidden auto; justify-content: safe center; animation: fade .22s ease-out both; }
-    .wrap > * { flex-shrink: 0; animation: rise .38s ease-out both; }
-    .wrap > :nth-child(2) { animation-delay: .07s; }
-    .wrap > :nth-child(3) { animation-delay: .14s; }
-    .wrap > :nth-child(4) { animation-delay: .21s; }
-    .wrap > :nth-child(5) { animation-delay: .28s; }
-    .wrap > :nth-child(6) { animation-delay: .35s; }
-    .arc { transition: stroke-dasharray .9s cubic-bezier(.2,.7,.2,1); }
     @keyframes fade { from { opacity: 0; } }
     @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
-    @media (prefers-reduced-motion: reduce) {
-      *, .wrap, .wrap > * { animation: none !important; transition: none !important; }
-    }
+    @media (prefers-reduced-motion: reduce) { *, .wrap, .col > * { animation: none !important; transition: none !important; } }
   `;
 
-  /** Anel aberto (logo) ou, com `withTrack`, o anel da contagem regressiva. */
-  function ring(size, width, withTrack) {
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('width', size);
-    svg.setAttribute('height', size);
-    svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-    const circle = (stroke) => {
-      const c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', size / 2);
-      c.setAttribute('cy', size / 2);
-      c.setAttribute('r', (size - width) / 2);
-      c.setAttribute('fill', 'none');
-      c.setAttribute('stroke-width', width);
-      c.style.stroke = `var(${stroke})`;
-      svg.appendChild(c);
-      return c;
+  // A fonte vai como bytes: assim a política de segurança do site não a bloqueia.
+  for (const weight of [300, 400, 600, 800]) {
+    fetch(chrome.runtime.getURL(`fonts/inter_tight_${weight}.ttf`))
+      .then((r) => r.arrayBuffer())
+      .then((data) => new FontFace('Inter Tight', data, { weight: String(weight) }).load())
+      .then((font) => document.fonts.add(font))
+      .catch(() => {}); // sem a fonte, usa a do sistema
+  }
+
+  /** Relógio gigante: minutos em cima, segundos embaixo. */
+  function clock() {
+    const box = el('div', 'clock');
+    const set = (text) => {
+      box.replaceChildren(...text.split(':').map((t) => el('span', null, t)));
+      box.setAttribute('aria-label', text);
     };
-    if (withTrack) circle('--line');
-    const arc = circle('--primary');
-    arc.setAttribute('class', 'arc');
-    const length = Math.PI * (size - width);
-    arc.setAttribute('transform', `rotate(-90 ${size / 2} ${size / 2})`);
-    // Começa vazio e se desenha no primeiro quadro; depois acompanha a contagem.
-    let target = 0.82;
-    let drawn = false;
-    const apply = (f) => arc.setAttribute('stroke-dasharray', `${length * Math.max(0, Math.min(1, f))} ${length}`);
-    const setFraction = (f) => { target = f; if (drawn) apply(f); };
-    apply(0);
-    requestAnimationFrame(() => requestAnimationFrame(() => { drawn = true; apply(target); }));
-    const label = document.createElementNS(NS, 'text');
-    label.setAttribute('x', '50%');
-    label.setAttribute('y', '50%');
-    label.setAttribute('text-anchor', 'middle');
-    label.setAttribute('dominant-baseline', 'central');
-    label.setAttribute('class', 'big');
-    svg.appendChild(label);
-    return { svg, label, setFraction };
+    return { box, set };
   }
 
   /** Cartão com uma frase de apoio, que aparece palavra por palavra. */
@@ -136,7 +107,9 @@
     const style = document.createElement('style');
     style.textContent = CSS;
     const wrap = el('div', 'wrap');
-    children.forEach((c) => wrap.appendChild(c));
+    const col = el('div', 'col');
+    children.forEach((c) => col.appendChild(c));
+    wrap.appendChild(col);
     shadow.append(style, wrap);
     (document.documentElement || document).appendChild(host);
     if (themeState) applyTheme(themeState);
@@ -216,7 +189,6 @@
       showBlocked(state.blockedUntil);
     });
     mount([
-      ring(64, 12, false).svg,
       el('h1', null, 'Você terminou sua atividade?'),
       el('p', null, 'Seja sincero: abrir isso agora é descanso merecido ou fuga?'),
       messageCard(),
@@ -230,17 +202,21 @@
     blockedUntil = until;
     if (mode === 'blocked' && host && blockedFocus === focus) return;
     blockedFocus = focus; // já na tela; o relógio lê blockedUntil atualizado
-    const counter = ring(200, 10, true);
+    const counter = clock();
     const minutes = themeState ? themeState.blockMinutes : 5;
     const message = messageCard();
+    const track = el('div', 'track');
+    const fill = el('i');
+    track.appendChild(fill);
     mount([
-      el('h1', null, focus ? 'Foco do Pomodoro' : `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`),
-      counter.svg,
-      ...(step ? [el('p', 'step', 'Seu primeiro passo: ' + step)] : []),
+      el('div', 'label', focus ? 'Foco do Pomodoro' : `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`),
+      counter.box,
+      track,
+      ...(step ? [el('p', 'step', step)] : []),
       message,
     ]);
-    ringEl = counter; // depois do mount(), que zera o estado anterior
-    countdownEl = counter.label;
+    countdownEl = counter; // depois do mount(), que zera o estado anterior
+    ringEl = fill;
     mode = 'blocked';
     messageTimer = setInterval(() => {
       message.style.opacity = '0';
@@ -252,8 +228,8 @@
     const update = () => {
       const left = blockedUntil - Date.now();
       if (left <= 0) { check(); return; }
-      countdownEl.textContent = D.formatRemaining(left);
-      ringEl.setFraction(left / (focus ? total : minutes * 60000));
+      countdownEl.set(D.formatRemaining(left));
+      ringEl.style.width = `${Math.min(100, (100 * left) / (focus ? total : minutes * 60000))}%`;
     };
     update();
     ticker = setInterval(update, 250);

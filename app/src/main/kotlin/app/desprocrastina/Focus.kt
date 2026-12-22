@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +46,7 @@ import kotlinx.coroutines.delay
 
 private val WHITE = Color(0xFFF2F5F3)
 private val GRAY = Color(0xFF9AA8A1)
-private val FOCUS = Color(0xFF5FD39A)
+private val FOCUS = Color(0xFFFF5A2C)
 private val REST = Color(0xFF8AB4FF)
 
 /** Tela preta, cheia e sempre acesa, com o tempo passando. `onClose` volta para o app. */
@@ -94,36 +93,41 @@ fun FocusScreen(onClose: () -> Unit) {
     val seconds = (left + 999) / 1000
 
     Column(
-        Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(32.dp),
+        Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 28.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
     ) {
         Text(
             when {
-                rest -> "HORA DE DESCANSAR"
-                phase.rounds == 1 -> "FOCO"
-                else -> "FOCO · ${phase.round} DE ${phase.rounds}"
+                rest -> "hora de descansar"
+                phase.rounds == 1 -> "foco"
+                else -> "foco ${phase.round} / ${phase.rounds}"
             },
-            color = accent, fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
+            color = if (rest) accent else GRAY,
         )
-        Text("%d:%02d".format(seconds / 60, seconds % 60), color = WHITE, fontSize = 92.sp, fontWeight = FontWeight.ExtraLight)
-        Box(Modifier.fillMaxWidth(0.7f).height(4.dp).background(Color(0xFF222222), RoundedCornerShape(2.dp))) {
-            Box(
-                Modifier.fillMaxWidth((left.toFloat() / phase.millis).coerceIn(0f, 1f)).height(4.dp)
-                    .background(accent, RoundedCornerShape(2.dp)),
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        ) {
+            Text(
+                "%02d\n%02d".format(seconds / 60, seconds % 60),
+                color = WHITE, style = huge(150, FontWeight.Light), textAlign = TextAlign.Center,
             )
+            Text(
+                if (rest) phase.phase.instruction else prefs.planStep.ifBlank { prefs.planTask.ifBlank { "Faça uma coisa só." } },
+                color = WHITE, fontSize = 22.sp, textAlign = TextAlign.Center,
+            )
+            AnimatedContent(
+                if (rest) "O próximo foco começa sozinho." else message,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "frase",
+            ) { Text(it, color = GRAY, textAlign = TextAlign.Center) }
         }
-        Text(
-            if (rest) phase.phase.instruction else prefs.planStep.ifBlank { prefs.planTask.ifBlank { "Faça uma coisa só." } },
-            color = WHITE, fontSize = 20.sp, textAlign = TextAlign.Center,
-        )
-        AnimatedContent(
-            if (rest) "O próximo foco começa sozinho." else message,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "frase",
-        ) { Text(it, color = GRAY, textAlign = TextAlign.Center) }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            TextButton(onClick = onClose) { Text("Voltar", color = GRAY) }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF222222))) {
+            Box(Modifier.fillMaxWidth((left.toFloat() / phase.millis).coerceIn(0f, 1f)).height(3.dp).background(accent))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onClose) { Text("Sair", color = GRAY) }
             TextButton(onClick = { PomodoroControl.stop(context); onClose() }) { Text("Encerrar", color = GRAY) }
         }
     }

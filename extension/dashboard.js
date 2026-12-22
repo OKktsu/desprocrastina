@@ -29,62 +29,26 @@ function tooltip(target, text) {
   target.addEventListener('blur', hide);
 }
 
-const PERIOD = { 1: 'hoje', 7: 'nos últimos 7 dias', 30: 'nos últimos 30 dias' };
-const times = (n) => (n === 1 ? '1 vez' : `${n} vezes`);
+const PERIOD = { 1: 'hoje', 7: '7 dias', 30: '30 dias' };
 
-/** O número principal sobe de zero até o valor. */
-function countUp(target, ms) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { target.textContent = D.formatDuration(ms); return; }
-  const start = performance.now();
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / 700);
-    target.textContent = D.formatDuration(ms * (1 - (1 - t) ** 3));
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-  target.textContent = D.formatDuration(ms); // vale mesmo se a aba não estiver sendo desenhada
+/** "6h 58" em duas linhas gigantes; abaixo de uma hora, só os minutos. */
+function bigTime(target, ms) {
+  const min = Math.floor(ms / 60000);
+  const h = Math.floor(min / 60);
+  const lines = h ? [`${h}h`, String(min % 60).padStart(2, '0')] : [String(min)];
+  target.replaceChildren(...lines.map((t) => el('span', null, t)));
+  if (!h) target.firstChild.appendChild(el('small', null, 'min'));
+  target.setAttribute('aria-label', D.formatDuration(ms));
 }
 
 function renderDelta(report) {
   const e = $('delta');
-  e.className = 'delta';
   const before = report.previousTotal;
-  if (before === null) { e.textContent = 'Ainda sem período anterior para comparar.'; e.className = 'delta soft'; return; }
+  e.className = '';
+  if (before === null) { e.textContent = 'Ainda sem período anterior para comparar.'; e.className = 'soft'; return; }
   const diff = report.total - before;
-  const than = length === 1 ? 'que ontem' : `que nos ${length} dias antes`;
-  if (Math.abs(diff) < 60000) { e.textContent = length === 1 ? 'Igual a ontem.' : 'Igual ao período anterior.'; return; }
-  e.textContent = `${diff < 0 ? '▼' : '▲'} ${D.formatDuration(Math.abs(diff))} a ${diff < 0 ? 'menos' : 'mais'} ${than}`;
-  e.classList.add(diff < 0 ? 'good' : 'bad');
-}
-
-function renderChoices(report) {
-  const total = report.finished + report.procrastinating;
-  const side = (n, label, color) => {
-    const d = el('div');
-    const dot = el('i', 'dot');
-    dot.style.background = `var(${color})`;
-    const cap = el('div', 'soft');
-    cap.append(dot, label);
-    d.append(el('div', 'big', n), cap);
-    return d;
-  };
-  const pair = el('div', 'pair');
-  pair.append(side(report.finished, '"Sim, terminei"', '--primary'), side(report.procrastinating, '"Estou procrastinando"', '--alert'));
-  const split = el('div', 'split');
-  if (total) {
-    for (const [n, color] of [[report.finished, '--primary'], [report.procrastinating, '--alert']]) {
-      if (!n) continue;
-      const part = el('i');
-      part.style.flexGrow = n;
-      part.style.background = `var(${color})`;
-      split.appendChild(part);
-    }
-  }
-  const note = total
-    ? `Você respondeu ao pop-up ${times(total)}. Em ${times(report.procrastinating)} reconheceu que estava procrastinando e parou.`
-    : 'Suas respostas ao pop-up aparecem aqui.';
-  $('choices').replaceChildren(el('h2', null, 'Suas escolhas'), pair, split, el('div', 'soft', note));
-  $('choices').querySelector('h2').style.margin = '0 0 12px';
+  if (Math.abs(diff) < 60000) { e.textContent = 'Igual ao período anterior.'; return; }
+  e.textContent = `${D.formatDuration(Math.abs(diff))} a ${diff < 0 ? 'menos' : 'mais'} que antes`;
 }
 
 function render() {
@@ -93,16 +57,16 @@ function render() {
   const report = D.summarize(raw.stats, new Date(), length);
   $('tip').hidden = true;
 
-  $('ranges').replaceChildren(...[[1, 'Hoje'], [7, '7 dias'], [30, '30 dias']].map(([n, name]) => {
-    const b = el('button', n === length ? 'on' : '', name);
+  $('ranges').replaceChildren(...[1, 7, 30].map((n) => {
+    const b = el('button', n === length ? 'on' : '', PERIOD[n]);
     b.addEventListener('click', () => { length = n; render(); });
     return b;
   }));
 
-  $('period').textContent = 'Tempo nas redes ' + PERIOD[length];
-  countUp($('total'), report.total);
+  $('period').textContent = length === 1 ? 'Nas redes hoje' : `Nas redes em ${length} dias`;
+  bigTime($('total'), report.total);
   renderDelta(report);
-  $('average').textContent = length === 1 ? '' : `Média de ${D.formatDuration(report.total / length)} por dia`;
+  $('average').textContent = length === 1 ? '' : `${D.formatDuration(report.total / length)} por dia, em média`;
 
   $('daysCard').hidden = length === 1;
   const max = Math.max(1, ...report.perDay.map((d) => d.ms));
@@ -112,40 +76,30 @@ function render() {
     const text = `${shortDate(d.date)} · ${D.formatDuration(d.ms)}`;
     col.setAttribute('aria-label', text);
     const bar = el('div', 'bar');
-    bar.style.height = (100 * d.ms) / max + '%';
+    bar.style.height = Math.max(1, (100 * d.ms) / max) + '%';
     bar.style.animationDelay = i * (300 / length) + 'ms';
     col.appendChild(bar);
     tooltip(col, text);
     return col;
   }));
   $('first').textContent = shortDate(report.perDay[0].date);
-  renderChoices(report);
-
-  const top = report.ranking[0] && report.ranking[0].ms > 0 ? report.ranking[0] : null;
-  const share = (ms) => (report.total ? Math.round((100 * ms) / report.total) : 0);
-  $('top').hidden = !top;
-  if (top) {
-    $('top').replaceChildren(el('div', null, 'O que você mais usou'), el('div', 'name', D.siteLabel(top.site)),
-      el('div', null, `${D.formatDuration(top.ms)} · ${share(top.ms)}% do seu tempo nas redes`));
-  }
 
   $('ranking').replaceChildren(...(report.ranking.length ? report.ranking.map((r, i) => {
-    const card = el('div', 'card app');
-    card.style.animationDelay = 80 * Math.min(i, 8) + 'ms';
-    const name = D.siteLabel(r.site);
-    const body = el('div');
-    const head = el('div', 'line');
-    head.append(el('strong', null, name), el('span', 'soft', `${D.formatDuration(r.ms)} · ${share(r.ms)}%`));
-    const track = el('div', 'track');
-    const bar = el('div', 'bar');
-    bar.style.width = top && r.ms ? Math.max(2, (100 * r.ms) / top.ms) + '%' : '0';
-    track.appendChild(bar);
-    const tags = el('div', 'tags soft');
-    tags.append(el('span', null, `terminei ${times(r.finished)}`), el('span', null, `procrastinando ${times(r.procrastinating)}`));
-    body.append(head, track, tags);
-    card.append(el('div', 'avatar', name[0].toUpperCase()), body);
-    return card;
-  }) : [el('div', 'card soft', 'Nada medido neste período ainda.')]));
+    const row = el('div', 'row');
+    row.style.animationDelay = 60 * Math.min(i, 8) + 'ms';
+    const name = el('div');
+    const share = report.total ? Math.round((100 * r.ms) / report.total) : 0;
+    name.append(el('strong', i === 0 && r.ms ? 'accent' : null, D.siteLabel(r.site)),
+      el('small', null, `${share}% · terminei ${r.finished} · procrastinei ${r.procrastinating}`));
+    row.append(name, el('span', 'time', D.formatDuration(r.ms)));
+    return row;
+  }) : [el('div', 'row soft', 'Nada medido neste período ainda.')]));
+
+  $('choices').replaceChildren(...[[report.finished, 'terminei', ''], [report.procrastinating, 'procrastinei', 'bad']].map(([n, label, cls]) => {
+    const d = el('div', cls);
+    d.append(el('b', null, n), el('span', null, label));
+    return d;
+  }));
 
   const line = (tag, a, b) => {
     const tr = el('tr');

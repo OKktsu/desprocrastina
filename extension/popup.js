@@ -23,7 +23,7 @@ function renderStatus() {
     statusEl.textContent = 'Bloqueado por mais ' + D.formatRemaining(left);
   } else {
     statusEl.className = '';
-    statusEl.textContent = 'Ativo. Vou perguntar quando você abrir uma rede.';
+    statusEl.textContent = 'Ativo.';
   }
 }
 

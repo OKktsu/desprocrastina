@@ -4,87 +4,58 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>desprocrastina · painel</title>
+  <link rel="stylesheet" href="ui.css">
   <style>
-    html { overflow-x: hidden; background: var(--bg); }
-    body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 760px; padding: 32px 20px; color: var(--text);
-      box-sizing: border-box; }
-    ::-webkit-scrollbar { width: 10px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px;
-      border: 2px solid transparent; background-clip: padding-box; }
-    ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
-    h1 { font-family: var(--title-font); font-size: 28px; margin: 0 0 16px; }
-    h2 { font-size: 16px; margin: 24px 0 10px; }
-    .soft { color: var(--muted); }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .chips button { padding: 7px 14px; border: 1.5px solid var(--line); border-radius: var(--chip-radius);
-      background: transparent; color: var(--muted); cursor: pointer; }
-    .chips button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
-    .card { background: var(--surface); border-radius: min(var(--radius), 22px); padding: 20px; margin-bottom: 12px;
-      animation: rise .5s ease-out both; }
-    .hero .total { font-size: 56px; font-weight: 800; line-height: 1.1; letter-spacing: -1px; }
-    .delta { font-weight: 600; margin-top: 4px; }
-    .delta.good { color: var(--primary); }
-    .delta.bad { color: var(--alert); }
-    .plot { display: flex; align-items: stretch; gap: 2px; height: 170px; margin-top: 20px; border-bottom: 1px solid var(--line); }
-    .col { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
-    .bar { width: 100%; max-width: 40px; background: var(--primary); border-radius: 4px 4px 0 0;
-      transform-origin: bottom; animation: growY .7s ease-out both; }
-    .col:hover .bar, .col:focus .bar { filter: brightness(1.2); }
-    .col.today .bar { box-shadow: 0 0 18px -2px var(--primary); }
-    .axis { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
-    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .pair .big { font-size: 40px; font-weight: 800; line-height: 1.1; }
-    .pair > :last-child { text-align: right; }
-    .split { display: flex; gap: 2px; height: 14px; margin: 14px 0 10px; }
-    .split i { border-radius: 7px; min-width: 4px; transform-origin: left; animation: growX .8s ease-out both; }
-    .top { background: var(--primary); color: var(--on-primary); }
-    .top .name { font-size: 28px; font-weight: 800; overflow-wrap: anywhere; }
-    .app { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; }
-    .avatar { width: 44px; height: 44px; border-radius: 14px; border: 2px solid var(--primary); display: grid;
-      place-items: center; font-weight: 800; font-size: 19px; }
-    .line { display: flex; justify-content: space-between; gap: 12px; }
-    .line strong { overflow-wrap: anywhere; min-width: 0; }
-    .line span { white-space: nowrap; }
-    .track { margin: 8px 0; height: 8px; border-radius: 4px; background: var(--line); }
-    .track .bar { max-width: none; height: 8px; border-radius: 4px; transform-origin: left; animation-name: growX; }
-    .tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
-    .tags span { border: 1px solid var(--line); border-radius: 20px; padding: 3px 9px; }
-    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
-    td, th { text-align: left; padding: 5px 0; border-bottom: 1px solid var(--line); }
+    body { max-width: 640px; margin: 0 auto; padding: 32px 28px 64px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
+    #total { font-size: clamp(88px, 26vw, 184px); font-weight: 800; line-height: .9; letter-spacing: -.045em; margin: 40px 0 20px; }
+    #total span { display: block; }
+    #total small { font-size: .3em; letter-spacing: 0; margin-left: .2em; }
+    #delta { font-weight: 600; color: var(--primary); }
+    #delta.soft { color: var(--muted); font-weight: 400; }
+    .plot { display: flex; align-items: stretch; gap: 6px; height: 120px; margin-top: 40px; }
+    .col { flex: 1; min-width: 0; display: flex; align-items: flex-end; }
+    .bar { width: 100%; background: var(--line); transform-origin: bottom; animation: growY .6s ease-out both; }
+    .col.today .bar, .col:hover .bar, .col:focus .bar { background: var(--primary); }
+    .axis { display: flex; justify-content: space-between; font-size: 12px; margin-top: 8px; }
+    #ranking { margin-top: 40px; }
+    .row { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line);
+      animation: rise .4s ease-out both; }
+    .row strong { font-size: 18px; font-weight: 400; display: block; }
+    .row .time { font-size: 18px; font-weight: 600; white-space: nowrap; }
+    .row small { font-size: 13px; color: var(--muted); }
+    .choices { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 24px; }
+    .choices b { font-size: 56px; font-weight: 800; margin-right: 8px; }
+    .choices span { color: var(--muted); }
+    .choices .bad b { color: var(--alert); }
+    details { margin-top: 32px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
+    td, th { text-align: left; padding: 8px 0; border-bottom: 1px solid var(--line); }
     td:last-child, th:last-child { text-align: right; }
-    summary { cursor: pointer; }
-    #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); padding: 5px 9px;
-      border-radius: 6px; font-size: 13px; white-space: nowrap; }
-    @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+    footer { margin-top: 32px; font-size: 13px; }
+    #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); padding: 5px 9px; font-size: 13px; white-space: nowrap; }
     @keyframes growY { from { transform: scaleY(0); } }
-    @keyframes growX { from { transform: scaleX(0); } }
-    @media (prefers-reduced-motion: reduce) { .bar, .card, .split i { animation: none; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+    @media (prefers-reduced-motion: reduce) { .bar, .row { animation: none; } }
   </style>
 </head>
 <body>
-  <h1>Seu painel</h1>
-  <div class="chips" id="ranges"></div>
-  <section class="card hero">
-    <div class="soft" id="period"></div>
-    <div class="total" id="total"></div>
-    <div class="delta" id="delta"></div>
-    <div class="soft" id="average"></div>
-    <div id="daysCard">
-      <div class="plot" id="plot"></div>
-      <div class="axis soft"><span id="first"></span><span>hoje</span></div>
-    </div>
-  </section>
-  <section class="card" id="choices"></section>
-  <section class="card top" id="top" hidden></section>
-  <h2>Onde o tempo foi</h2>
+  <header>
+    <span class="label" id="period"></span>
+    <nav class="tabs" id="ranges" aria-label="Período"></nav>
+  </header>
+  <h1 id="total"></h1>
+  <p id="delta"></p>
+  <p class="label" id="average"></p>
+  <div id="daysCard">
+    <div class="plot" id="plot"></div>
+    <div class="axis soft"><span id="first"></span><span>hoje</span></div>
+  </div>
   <div id="ranking"></div>
-  <details class="card">
-    <summary>Ver em tabela</summary>
-    <table id="table"></table>
-  </details>
-  <p class="soft">Conta só os sites monitorados, com a aba em foco, neste navegador. Os dados não saem dele.</p>
+  <div class="choices" id="choices"></div>
+  <details><summary>Ver por dia em tabela</summary><table id="table"></table></details>
+  <footer class="soft">Conta só os sites monitorados, com a aba em foco, neste navegador. Os dados não saem dele.</footer>
   <div id="tip" hidden></div>
   <script src="sites.js"></script>
   <script src="themes.js"></script>

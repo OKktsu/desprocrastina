@@ -1,18 +1,19 @@
 package app.desprocrastina
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Spacer
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,12 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +58,7 @@ private val DAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 private fun labelOf(pkg: String) = KNOWN_APPS.firstOrNull { it.pkg == pkg }?.label?.substringBefore(" (outras") ?: pkg
 
 @Composable
-fun Dashboard(radius: Int) {
+fun Dashboard() {
     val context = LocalContext.current
     val store = remember { StatsStore(context) }
     var days by remember { mutableStateOf<Map<LocalDate, DayStats>>(emptyMap()) }
@@ -87,161 +82,91 @@ fun Dashboard(radius: Int) {
     }
 
     val report = summarize(days, LocalDate.now(), length, ::labelOf)
+    val colors = MaterialTheme.colorScheme
+    val muted = colors.onSurfaceVariant
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        contentPadding = PaddingValues(vertical = 32.dp),
     ) {
         if (!access) item {
-            Panel {
-                Text("Falta uma permissão", style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Para medir o tempo, ative \"desprocrastina\" em Acesso ao uso. Os dados ficam só no seu celular.")
-                Button(onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) {
-                    Text("Permitir acesso ao uso")
+                SolidButton("Permitir acesso ao uso") {
+                    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                 }
             }
         }
-        item { Text("Seu painel", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1 to "Hoje", 7 to "7 dias", 30 to "30 dias").forEach { (n, name) ->
-                    FilterChip(
-                        selected = length == n,
-                        onClick = { length = n },
-                        label = { Text(name) },
-                        shape = RoundedCornerShape(radius.dp),
-                    )
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Nas redes", Modifier.weight(1f), color = muted)
+                listOf(1 to "hoje", 7 to "7 dias", 30 to "30 dias").forEach { (n, name) -> Pick(name, length == n) { length = n } }
             }
         }
-        item { Hero(report, length) }
-        item { Choices(report) }
-        report.ranking.firstOrNull()?.takeIf { it.ms > 0 }?.let { top ->
-            item {
-                val colors = MaterialTheme.colorScheme
-                Column(
-                    Modifier.fillMaxWidth().background(colors.primary, RoundedCornerShape(22.dp)).padding(20.dp),
-                ) {
-                    Text("O que você mais usou", color = colors.onPrimary)
-                    Text(top.label, color = colors.onPrimary, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-                    Text("${formatDuration(top.ms)} · ${share(top.ms, report.total)}% do seu tempo nas redes", color = colors.onPrimary)
-                }
+        item { BigTime(report.total) }
+        item {
+            val before = report.previousTotal
+            val diff = report.total - (before ?: 0L)
+            when {
+                before == null -> Text("Ainda sem período anterior para comparar.", color = muted)
+                abs(diff) < 60_000 -> Text("Igual ao período anterior.", color = muted)
+                else -> Text(
+                    "${formatDuration(abs(diff))} a ${if (diff < 0) "menos" else "mais"} que antes",
+                    color = colors.primary, fontWeight = FontWeight.SemiBold,
+                )
             }
+            if (length > 1) Text("${formatDuration(report.total / length)} por dia, em média", color = muted)
         }
-        item { Text("Onde o tempo foi", style = MaterialTheme.typography.titleMedium) }
-        if (report.ranking.isEmpty()) item {
-            Text("Nada medido neste período ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (length > 1) item { key(length) { DayChart(report) } }
+        item { Spacer(Modifier.height(32.dp)) }
+        if (report.ranking.isEmpty()) item { Text("Nada medido neste período ainda.", color = muted) }
+        itemsIndexed(report.ranking, key = { _, row -> "$length-${row.label}" }) { i, row ->
+            AppLine(row, share(row.ms, report.total), top = i == 0 && row.ms > 0)
         }
-        items(report.ranking, key = { "$length-${it.label}" }) { row ->
-            val max = report.ranking.first().ms.coerceAtLeast(1L)
-            AppCard(row, row.ms.toFloat() / max, share(row.ms, report.total))
+        item {
+            HorizontalDivider(color = colors.outline)
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Count(report.finished, "terminei", colors.onBackground)
+                Count(report.procrastinating, "procrastinei", colors.error)
+            }
         }
     }
 }
 
 private fun share(ms: Long, total: Long) = if (total > 0) (100.0 * ms / total).roundToInt() else 0
-private fun times(n: Int) = if (n == 1) "1 vez" else "$n vezes"
 
+/** "6h" em cima, "58" embaixo; abaixo de uma hora, só os minutos. */
 @Composable
-private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
-}
-
-/** Número principal, comparação com o período anterior e o gráfico por dia. */
-@Composable
-private fun Hero(report: Report, length: Int) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+private fun BigTime(total: Long) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    val minutes by animateIntAsState(if (shown) (report.total / 60_000).toInt() else 0, tween(800), label = "total")
-    Panel {
-        Text("Tempo nas redes " + when (length) { 1 -> "hoje"; 7 -> "nos últimos 7 dias"; else -> "nos últimos 30 dias" }, color = muted)
-        // Enquanto conta usa os minutos animados; no fim, o valor exato (que pode ser "<1 min").
-        val text = if (minutes.toLong() == report.total / 60_000) formatDuration(report.total) else formatDuration(minutes * 60_000L)
-        Text(text, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
-        val before = report.previousTotal
-        if (before == null) {
-            Text("Ainda sem período anterior para comparar.", color = muted)
-        } else {
-            val diff = report.total - before
-            val than = if (length == 1) "que ontem" else "que nos $length dias antes"
-            if (abs(diff) < 60_000) Text("Igual ao período anterior.", color = muted)
-            else Text(
-                "${if (diff < 0) "▼" else "▲"} ${formatDuration(abs(diff))} a ${if (diff < 0) "menos" else "mais"} $than",
-                color = if (diff < 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                fontWeight = FontWeight.SemiBold,
+    val minutes by animateIntAsState(if (shown) (total / 60_000).toInt() else 0, tween(800), label = "total")
+    val text = if (minutes >= 60) "${minutes / 60}h\n%02d".format(minutes % 60) else "$minutes\nmin"
+    Text(text, Modifier.padding(top = 24.dp, bottom = 16.dp), style = huge(120))
+}
+
+@Composable
+private fun AppLine(row: AppRow, share: Int, top: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    HorizontalDivider(color = colors.outline)
+    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(row.label, style = MaterialTheme.typography.titleLarge, color = if (top) colors.primary else colors.onBackground)
+            Text(
+                "$share% · terminei ${row.finished} · procrastinei ${row.procrastinating}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
             )
         }
-        if (length > 1) {
-            Text("Média de ${formatDuration(report.total / length)} por dia", color = muted)
-            key(length) { DayChart(report) }
-        }
-    }
-}
-
-/** Terminei x procrastinando. */
-@Composable
-private fun Choices(report: Report) {
-    val colors = MaterialTheme.colorScheme
-    val total = report.finished + report.procrastinating
-    Panel {
-        Text("Suas escolhas", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("${report.finished}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
-                Text("● Terminei", color = colors.primary)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("${report.procrastinating}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
-                Text("● Procrastinando", color = colors.error)
-            }
-        }
-        if (total > 0) Row(Modifier.fillMaxWidth().height(14.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf(report.finished to colors.primary, report.procrastinating to colors.error)
-                .filter { it.first > 0 }
-                .forEach { (n, color) ->
-                    Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(color, RoundedCornerShape(7.dp)))
-                }
-        }
-        Text(
-            if (total == 0) "Suas respostas ao pop-up aparecem aqui."
-            else "Você respondeu ao pop-up ${times(total)}. Em ${times(report.procrastinating)} reconheceu que estava procrastinando e parou.",
-            color = colors.onSurfaceVariant,
-        )
+        Text(formatDuration(row.ms), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun AppCard(row: AppRow, fraction: Float, share: Int) {
-    val colors = MaterialTheme.colorScheme
-    Panel {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(44.dp).border(2.dp, colors.primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                Text(row.label.take(1).uppercase(), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(row.label, fontWeight = FontWeight.Bold)
-                Text("${formatDuration(row.ms)} · $share%", color = colors.onSurfaceVariant)
-                Box(Modifier.fillMaxWidth().height(8.dp).background(colors.outline, RoundedCornerShape(4.dp))) {
-                    if (row.ms > 0) Box(
-                        Modifier.fillMaxWidth(grow(fraction).coerceAtLeast(0.02f)).fillMaxHeight()
-                            .background(colors.primary, RoundedCornerShape(4.dp)),
-                    )
-                }
-                Text(
-                    "terminei ${times(row.finished)}  ·  procrastinando ${times(row.procrastinating)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-        }
+private fun Count(n: Int, label: String, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$n", Modifier.alignByBaseline(), style = huge(48), color = color)
+        Text(label, Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -259,9 +184,9 @@ private fun DayChart(report: Report) {
     var selected by remember { mutableStateOf(report.perDay.lastIndex) }
     val max = report.perDay.maxOf { it.second }.coerceAtLeast(1L)
     val (date, ms) = report.perDay[selected.coerceIn(report.perDay.indices)]
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${date.format(DAY_FORMAT)} · ${formatDuration(ms)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(if (report.perDay.size > 7) 2.dp else 6.dp)) {
             report.perDay.forEachIndexed { i, (_, value) ->
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clickable { selected = i },
@@ -270,17 +195,11 @@ private fun DayChart(report: Report) {
                     Box(
                         Modifier.fillMaxWidth()
                             .fillMaxHeight(grow(value.toFloat() / max).coerceAtLeast(0.01f))
-                            .background(
-                                MaterialTheme.colorScheme.primary.copy(alpha = if (i == selected) 1f else 0.55f),
-                                RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
-                            ),
+                            .background(if (i == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                     )
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(report.perDay.first().first.format(DAY_FORMAT), style = MaterialTheme.typography.labelSmall)
-            Text("hoje", style = MaterialTheme.typography.labelSmall)
-        }
+        Text("${date.format(DAY_FORMAT)} · ${formatDuration(ms)}", style = MaterialTheme.typography.labelMedium, color = muted)
     }
 }

@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -33,27 +30,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.desprocrastina.core.KNOWN_APPS
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
 import app.desprocrastina.core.THEMES
 import app.desprocrastina.core.Theme
@@ -71,21 +60,24 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !theme.dark
                 }
             }
-            MaterialTheme(colorScheme = theme.colorScheme()) {
+            MaterialTheme(colorScheme = theme.colorScheme(), typography = TYPE) {
                 Surface(Modifier.fillMaxSize()) {
                     var tab by rememberSaveable { mutableStateOf(0) }
                     var focus by rememberSaveable { mutableStateOf(false) }
                     if (focus) FocusScreen { focus = false }
                     else Column(Modifier.safeDrawingPadding()) {
-                        TabRow(selectedTabIndex = tab) {
-                            listOf("Início", "Painel", "Ajuda").forEachIndexed { i, name ->
-                                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name) })
+                        Box(Modifier.weight(1f)) {
+                            when (tab) {
+                                0 -> Home(theme) { theme = it; prefs.themeId = it.id }
+                                1 -> Dashboard()
+                                else -> Help { focus = true }
                             }
                         }
-                        when (tab) {
-                            0 -> Home(theme) { theme = it; prefs.themeId = it.id }
-                            1 -> Dashboard(theme.chipRadius)
-                            else -> Help { focus = true }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            listOf("Início", "Painel", "Começar").forEachIndexed { i, name -> Pick(name, tab == i) { tab = i } }
                         }
                     }
                 }
@@ -130,70 +122,46 @@ private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     LazyColumn(
-        modifier = Modifier.padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        contentPadding = PaddingValues(vertical = 32.dp),
     ) {
         item {
+            Text("desprocrastina", color = muted)
             Text(
-                "desprocrastina",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                fontFamily = if (theme.serifTitles) FontFamily.Serif else FontFamily.Default,
+                if (serviceOn) "Ativo." else "Desligado.",
+                Modifier.padding(top = 32.dp),
+                style = huge(56),
+                color = if (serviceOn) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.error,
             )
-        }
-        item {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.surface.toColor())) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (serviceOn) "Ativo" else "Desligado",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (serviceOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    )
-                    if (serviceOn) Text("Vou perguntar quando você abrir uma rede.")
-                    if (!serviceOn) {
-                        Text("Ative \"desprocrastina\" em Acessibilidade para eu saber quando você abre uma rede social. Só leio o nome do app, nunca o conteúdo da tela.")
-                        Button(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
-                            Text("Abrir configurações de acessibilidade")
-                        }
-                    }
-                }
+            Text(
+                if (serviceOn) "Vou perguntar quando você abrir uma rede."
+                else "Ative \"desprocrastina\" em Acessibilidade para eu saber quando você abre uma rede social. Só leio o nome do app, nunca o conteúdo da tela.",
+                Modifier.padding(top = 12.dp),
+                color = muted,
+            )
+            if (!serviceOn) SolidButton("Abrir acessibilidade", Modifier.padding(top = 20.dp)) {
+                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
         }
-        item { Text("Tempo de bloqueio", style = MaterialTheme.typography.titleMedium) }
+        item { Label("Tempo de bloqueio") }
         item {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1, 5, 10, 15, 30).forEach { m ->
-                    FilterChip(
-                        selected = blockMin == m,
-                        onClick = { blockMin = m; prefs.blockMinutes = m },
-                        label = { Text("$m min") },
-                        shape = RoundedCornerShape(theme.chipRadius.dp),
-                    )
-                }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                listOf(1, 5, 10, 15, 30).forEach { m -> Pick("$m min", blockMin == m) { blockMin = m; prefs.blockMinutes = m } }
             }
         }
-        item { Text("Tema", style = MaterialTheme.typography.titleMedium) }
+        item { Label("Tema") }
         item {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                THEMES.forEach { t ->
-                    FilterChip(
-                        selected = theme.id == t.id,
-                        onClick = { onTheme(t) },
-                        label = { Text(t.label) },
-                        shape = RoundedCornerShape(theme.chipRadius.dp),
-                        leadingIcon = {
-                            Box(Modifier.size(14.dp).background(t.primary.toColor(), CircleShape))
-                        },
-                    )
-                }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                THEMES.forEach { t -> Pick(t.label, theme.id == t.id) { onTheme(t) } }
             }
         }
-        item { Text("Redes monitoradas", style = MaterialTheme.typography.titleMedium) }
+        item { Label("Redes monitoradas") }
         items(KNOWN_APPS) { app ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(app.label)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(app.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Switch(
                     checked = app.pkg in monitored,
                     onCheckedChange = { on ->
@@ -204,4 +172,9 @@ private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(text, Modifier.padding(top = 32.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

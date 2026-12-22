@@ -1,0 +1,36 @@
+@font-face { font-family: 'Inter Tight'; font-weight: 300; src: url('fonts/inter_tight_300.ttf'); font-display: block; }
+@font-face { font-family: 'Inter Tight'; font-weight: 400; src: url('fonts/inter_tight_400.ttf'); font-display: block; }
+@font-face { font-family: 'Inter Tight'; font-weight: 600; src: url('fonts/inter_tight_600.ttf'); font-display: block; }
+@font-face { font-family: 'Inter Tight'; font-weight: 800; src: url('fonts/inter_tight_800.ttf'); font-display: block; }
+
+html { overflow-x: hidden; background: var(--bg); }
+body { font-family: 'Inter Tight', system-ui, sans-serif; margin: 0; color: var(--text); background: var(--bg);
+  box-sizing: border-box; overflow-wrap: anywhere; }
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line); }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+h1, h2, h3 { margin: 0; }
+p { margin: 0; line-height: 1.55; }
+button, input { font-family: inherit; }
+button { cursor: pointer; }
+.soft { color: var(--muted); }
+.accent { color: var(--primary); }
+.label { font-size: 14px; color: var(--muted); font-weight: 400; }
+.tabs { display: flex; gap: 20px; }
+.tabs button, .tabs a { border: 0; background: none; padding: 10px 0; min-height: 44px; color: var(--muted); font-size: 14px;
+  text-decoration: none; display: inline-flex; align-items: center; }
+.tabs .on { color: var(--text); font-weight: 800; }
+.solid, .outline { min-height: 56px; padding: 0 28px; border-radius: var(--radius); font-size: 16px; font-weight: 600; }
+.solid { border: 0; background: var(--primary); color: var(--on-primary); }
+.outline { background: transparent; color: var(--text); border: 1px solid var(--line); }
+input[type=text], input[type=number], input:not([type]) { width: 100%; box-sizing: border-box; background: transparent; border: 0;
+  border-bottom: 2px solid var(--line); border-radius: 0; color: var(--text); font-size: 20px; padding: 10px 0; }
+input:focus { outline: 0; border-bottom-color: var(--primary); }
+input[type=checkbox] { appearance: none; flex-shrink: 0; width: 36px; height: 20px; border-radius: 10px; margin: 0;
+  background: var(--line); position: relative; cursor: pointer; }
+input[type=checkbox]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--muted); transition: left .15s; }
+input[type=checkbox]:checked { background: var(--primary); }
+input[type=checkbox]:checked::after { left: 19px; background: var(--on-primary); }
+button:focus-visible, a:focus-visible, input[type=checkbox]:focus-visible, summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
