@@ -49,3 +49,13 @@ test('tema desconhecido cai no escuro; os quatro temas definem as mesmas variáv
   const keys = T.THEMES.map((t) => T.themeVars(t).map(([k, v]) => (assert.ok(v), k)).join());
   assert.equal(new Set(keys).size, 1);
 });
+
+test('a frase de apoio nunca repete a anterior', () => {
+  const M = require('../messages.js');
+  let last = M.nextMessage();
+  for (let i = 0; i < 200; i++) {
+    const next = M.nextMessage(last);
+    assert.notEqual(next, last);
+    last = next;
+  }
+});

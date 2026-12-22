@@ -1,5 +1,6 @@
 package app.desprocrastina
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -9,10 +10,12 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.desprocrastina.core.Theme
+import app.desprocrastina.core.nextMessage
 
 private fun color(hex: String) = Color.parseColor(hex)
 private fun Context.px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
@@ -23,6 +26,28 @@ class RingView(context: Context, private val theme: Theme, private val thickness
         set(value) { field = value; invalidate() }
     var label: String? = null
         set(value) { field = value; invalidate() }
+
+    /** 0 → 1 enquanto o anel se desenha. */
+    private var reveal = 1f
+    private var drawing: ValueAnimator? = null
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!ValueAnimator.areAnimatorsEnabled()) return // "remover animações" ligado no sistema
+        reveal = 0f
+        drawing = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900
+            startDelay = 120
+            interpolator = DecelerateInterpolator(2f)
+            addUpdateListener { reveal = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        drawing?.cancel()
+        super.onDetachedFromWindow()
+    }
 
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -37,15 +62,55 @@ class RingView(context: Context, private val theme: Theme, private val thickness
         val box = RectF(stroke / 2, stroke / 2, width - stroke / 2, height - stroke / 2)
         if (label != null) {
             arc.color = color(theme.line)
-            canvas.drawArc(box, 0f, 360f, false, arc)
+            canvas.drawArc(box, -90f, 360f * reveal, false, arc)
         }
         arc.color = color(theme.primary)
-        canvas.drawArc(box, -90f, 360f * fraction, false, arc)
+        canvas.drawArc(box, -90f, 360f * fraction * reveal, false, arc)
         label?.let {
             txt.textSize = width * 0.24f
             canvas.drawText(it, width / 2f, height / 2f - (txt.ascent() + txt.descent()) / 2, txt)
         }
     }
+}
+
+/** A tela surge e os itens sobem um depois do outro. */
+private fun LinearLayout.animateIn() {
+    if (!ValueAnimator.areAnimatorsEnabled()) return
+    alpha = 0f
+    animate().alpha(1f).setDuration(220).start()
+    for (i in 0 until childCount) {
+        getChildAt(i).apply {
+            alpha = 0f
+            translationY = context.px(18).toFloat()
+            animate().alpha(1f).translationY(0f)
+                .setStartDelay(80L + i * 70L).setDuration(380)
+                .setInterpolator(DecelerateInterpolator()).start()
+        }
+    }
+}
+
+/** Frase de apoio num cartão. */
+private fun Context.messageCard(theme: Theme) = label(theme, nextMessage(), 15f, theme.text).apply {
+    background = GradientDrawable().apply {
+        setColor(color(theme.surface))
+        cornerRadius = px(theme.buttonRadius.coerceAtMost(20)).toFloat()
+    }
+    setPadding(px(18), px(14), px(18), px(14))
+    layoutParams = LinearLayout.LayoutParams(px(312), LinearLayout.LayoutParams.WRAP_CONTENT)
+        .apply { topMargin = px(8); bottomMargin = px(8) }
+}
+
+/** Troca a frase com um esmaecer. */
+fun TextView.showNextMessage() {
+    val next = nextMessage(text.toString())
+    if (!ValueAnimator.areAnimatorsEnabled()) {
+        text = next
+        return
+    }
+    animate().alpha(0f).setStartDelay(0).setDuration(250).withEndAction {
+        text = next
+        animate().alpha(1f).setStartDelay(0).setDuration(350).start()
+    }.start()
 }
 
 private fun Context.screen(theme: Theme) = LinearLayout(this).apply {
@@ -90,21 +155,24 @@ fun Context.promptScreen(theme: Theme, onFinished: () -> Unit, onProcrastinating
         addView(RingView(context, theme, 0.18f), LinearLayout.LayoutParams(px(56), px(56)).apply { bottomMargin = px(12) })
         addView(label(theme, "Você terminou sua atividade?", 28f, theme.text, title = true))
         addView(label(theme, "Seja sincero: abrir isso agora é descanso merecido ou fuga?", 15f, theme.muted))
-        addView(View(context), LinearLayout.LayoutParams(1, px(8)))
+        addView(messageCard(theme))
         addView(button(theme, "Sim, terminei", theme.primary, true, onFinished))
         addView(button(theme, "Estou procrastinando", theme.alert, false, onProcrastinating))
+        animateIn()
     }
 
 /** Tela de bloqueio; quem a usa atualiza o `ring` a cada segundo. */
-class BlockedScreen(val view: View, val ring: RingView)
+class BlockedScreen(val view: View, val ring: RingView, val message: TextView)
 
 fun Context.blockedScreen(theme: Theme, minutes: Int, onHome: () -> Unit): BlockedScreen {
     val ring = RingView(this, theme, 0.05f).apply { label = "" }
+    val message = messageCard(theme)
     val root = screen(theme).apply {
         addView(label(theme, "Pausa de $minutes ${if (minutes == 1) "minuto" else "minutos"}", 26f, theme.text, title = true))
         addView(ring, LinearLayout.LayoutParams(px(200), px(200)).apply { topMargin = px(16); bottomMargin = px(16) })
-        addView(label(theme, "Volte para a sua atividade. As redes esperam.", 15f, theme.muted))
+        addView(message)
         addView(button(theme, "Ir para o início", theme.primary, false, onHome))
+        animateIn()
     }
-    return BlockedScreen(root, ring)
+    return BlockedScreen(root, ring, message)
 }

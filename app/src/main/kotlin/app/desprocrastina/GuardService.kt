@@ -93,6 +93,7 @@ class GuardService : AccessibilityService() {
         }
         show(pkg, screen.view)
         val update = object : Runnable {
+            private var messageAt = System.currentTimeMillis() + MESSAGE_EVERY_MS
             override fun run() {
                 val left = until - System.currentTimeMillis()
                 if (left <= 0) {
@@ -103,7 +104,11 @@ class GuardService : AccessibilityService() {
                 val secs = (left + 999) / 1000
                 screen.ring.label = "%d:%02d".format(secs / 60, secs % 60)
                 screen.ring.fraction = (left.toFloat() / total).coerceAtMost(1f)
-                handler.postDelayed(this, 500)
+                if (System.currentTimeMillis() >= messageAt) {
+                    screen.message.showNextMessage()
+                    messageAt += MESSAGE_EVERY_MS
+                }
+                handler.postDelayed(this, 100) // passo curto: o anel anda suave
             }
         }
         tick = update
@@ -134,5 +139,9 @@ class GuardService : AccessibilityService() {
         overlay?.let { runCatching { wm.removeView(it) } }
         overlay = null
         overlayPkg = null
+    }
+
+    private companion object {
+        const val MESSAGE_EVERY_MS = 9_000L
     }
 }

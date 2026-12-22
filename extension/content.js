@@ -12,6 +12,7 @@
   let ticker = null;
   let mediaTimer = null;
   let ringEl = null;
+  let messageTimer = null;
   let themeState = null;
 
   const CSS = `
@@ -29,6 +30,25 @@
     .ok { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
     .bad { background: transparent; border-color: var(--alert); color: var(--alert); }
     button:hover { filter: brightness(1.08); }
+    button { transition: transform .15s ease, filter .15s ease; }
+    button:hover { transform: translateY(-2px); }
+    button:active { transform: scale(.98); }
+    .msg { margin: 0 0 16px; padding: 14px 18px; width: min(400px, 100%); box-sizing: border-box;
+      background: var(--surface); color: var(--text); border-radius: min(var(--radius), 20px);
+      transition: opacity .35s ease; }
+    .wrap { overflow: hidden auto; justify-content: safe center; animation: fade .22s ease-out both; }
+    .wrap > * { flex-shrink: 0; animation: rise .38s ease-out both; }
+    .wrap > :nth-child(2) { animation-delay: .07s; }
+    .wrap > :nth-child(3) { animation-delay: .14s; }
+    .wrap > :nth-child(4) { animation-delay: .21s; }
+    .wrap > :nth-child(5) { animation-delay: .28s; }
+    .wrap > :nth-child(6) { animation-delay: .35s; }
+    .arc { transition: stroke-dasharray .9s cubic-bezier(.2,.7,.2,1); }
+    @keyframes fade { from { opacity: 0; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, .wrap, .wrap > * { animation: none !important; transition: none !important; }
+    }
   `;
 
   /** Anel aberto (logo) ou, com `withTrack`, o anel da contagem regressiva. */
@@ -51,10 +71,16 @@
     };
     if (withTrack) circle('--line');
     const arc = circle('--primary');
+    arc.setAttribute('class', 'arc');
     const length = Math.PI * (size - width);
     arc.setAttribute('transform', `rotate(-90 ${size / 2} ${size / 2})`);
-    const setFraction = (f) => arc.setAttribute('stroke-dasharray', `${length * Math.max(0, Math.min(1, f))} ${length}`);
-    setFraction(0.82);
+    // Começa vazio e se desenha no primeiro quadro; depois acompanha a contagem.
+    let target = 0.82;
+    let drawn = false;
+    const apply = (f) => arc.setAttribute('stroke-dasharray', `${length * Math.max(0, Math.min(1, f))} ${length}`);
+    const setFraction = (f) => { target = f; if (drawn) apply(f); };
+    apply(0);
+    requestAnimationFrame(() => requestAnimationFrame(() => { drawn = true; apply(target); }));
     const label = document.createElementNS(NS, 'text');
     label.setAttribute('x', '50%');
     label.setAttribute('y', '50%');
@@ -63,6 +89,11 @@
     label.setAttribute('class', 'big');
     svg.appendChild(label);
     return { svg, label, setFraction };
+  }
+
+  /** Cartão com uma frase de apoio. */
+  function messageCard() {
+    return el('p', 'msg', D.nextMessage());
   }
 
   function applyTheme(state) {
@@ -100,6 +131,7 @@
     countdownEl = null;
     clearInterval(ticker);
     clearInterval(mediaTimer);
+    clearInterval(messageTimer);
     ticker = mediaTimer = null;
   }
 
@@ -131,6 +163,7 @@
       ring(64, 12, false).svg,
       el('h1', null, 'Você terminou sua atividade?'),
       el('p', null, 'Seja sincero: abrir isso agora é descanso merecido ou fuga?'),
+      messageCard(),
       yes,
       no,
     ]);
@@ -142,14 +175,22 @@
     if (mode === 'blocked' && host) return; // já na tela; o relógio lê blockedUntil atualizado
     const counter = ring(200, 10, true);
     const minutes = themeState ? themeState.blockMinutes : 5;
+    const message = messageCard();
     mount([
       el('h1', null, `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`),
       counter.svg,
-      el('p', null, 'Volte para a sua atividade. As redes esperam.'),
+      message,
     ]);
     ringEl = counter; // depois do mount(), que zera o estado anterior
     countdownEl = counter.label;
     mode = 'blocked';
+    messageTimer = setInterval(() => {
+      message.style.opacity = '0';
+      setTimeout(() => {
+        message.textContent = D.nextMessage(message.textContent);
+        message.style.opacity = '1';
+      }, 350);
+    }, 9000);
     const update = () => {
       const left = blockedUntil - Date.now();
       if (left <= 0) { check(); return; }
