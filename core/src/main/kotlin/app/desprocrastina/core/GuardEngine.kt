@@ -8,6 +8,9 @@ interface GuardStore {
     /** Início do Pomodoro em andamento. 0 = desligado. */
     var pomodoroStartedAt: Long
 
+    /** Tempos do ciclo em andamento. */
+    val pomodoroConfig: PomodoroConfig get() = PomodoroConfig()
+
     fun allowedUntil(pkg: String): Long
     fun setAllowedUntil(pkg: String, until: Long)
     fun clearAllowed()
@@ -43,7 +46,7 @@ class GuardEngine(
     fun onAppOpened(pkg: String): Decision {
         if (pkg !in monitored()) return Decision.Ignore
         val now = clock()
-        val pomodoro = Pomodoro.at(store.pomodoroStartedAt, now)
+        val pomodoro = Pomodoro.at(store.pomodoroStartedAt, now, store.pomodoroConfig)
         if (pomodoro?.phase == PomodoroPhase.FOCUS) return Decision.Blocked(pomodoro.endsAt - now, focus = true)
         val blockedUntil = store.blockedUntil
         if (now < blockedUntil) return Decision.Blocked(blockedUntil - now)

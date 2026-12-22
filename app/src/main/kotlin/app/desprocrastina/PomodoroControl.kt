@@ -12,13 +12,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import app.desprocrastina.core.Pomodoro
+import app.desprocrastina.core.PomodoroConfig
 
 /** Liga e desliga o Pomodoro e agenda o aviso de cada troca de fase. */
 object PomodoroControl {
     private const val CHANNEL = "pomodoro"
     private const val ID = 1
 
-    fun start(context: Context) {
+    fun start(context: Context, config: PomodoroConfig) {
+        Prefs(context).pomodoroConfig = config
         Prefs(context).pomodoroStartedAt = System.currentTimeMillis()
         announce(context)
     }
@@ -31,7 +33,7 @@ object PomodoroControl {
 
     /** Reagenda sem notificar (ex.: ao abrir o app depois de reiniciar o celular). */
     fun schedule(context: Context) {
-        val now = Pomodoro.at(Prefs(context).pomodoroStartedAt, System.currentTimeMillis()) ?: return
+        val now = Pomodoro.at(Prefs(context).pomodoroStartedAt, System.currentTimeMillis(), Prefs(context).pomodoroConfig) ?: return
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, now.endsAt, alarm(context))
@@ -44,13 +46,18 @@ object PomodoroControl {
     fun announce(context: Context) {
         val prefs = Prefs(context)
         if (prefs.pomodoroStartedAt == 0L) return
-        val now = Pomodoro.at(prefs.pomodoroStartedAt, System.currentTimeMillis())
+        val now = Pomodoro.at(prefs.pomodoroStartedAt, System.currentTimeMillis(), prefs.pomodoroConfig)
         if (now == null) {
             prefs.pomodoroStartedAt = 0
-            notify(context, "Ciclo completo", "Você fechou os ${Pomodoro.ROUNDS} focos. Muito bem.")
+            val config = prefs.pomodoroConfig
+            if (config.rounds == 1) {
+                notify(context, "${config.focus} minutos feitos", "O pior já passou. Quer continuar? Inicie um Pomodoro.")
+            } else {
+                notify(context, "Ciclo completo", "Você fechou os ${config.rounds} focos. Muito bem.")
+            }
             return
         }
-        notify(context, "${now.phase.title} · ${now.phase.minutes} min", now.phase.instruction)
+        notify(context, "${now.phase.title} · ${now.minutes} min", now.phase.instruction)
         schedule(context)
     }
 

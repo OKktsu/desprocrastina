@@ -27,12 +27,16 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: 32px; box-sizing: border-box; text-align: center;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .step { color: var(--text); font-weight: 600; margin-bottom: 12px; }
     h1 { margin: 0 0 8px; font-size: 30px; font-family: var(--title-font); }
     p { margin: 0 0 24px; font-size: 16px; color: var(--muted); max-width: 420px; }
     svg { margin-bottom: 16px; }
     .big { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; fill: var(--text); }
     button { width: min(400px, 100%); margin-top: 12px; padding: 16px; border-radius: var(--radius);
       font: 600 17px system-ui, sans-serif; cursor: pointer; border: 2px solid; }
+    .word { display: inline-block; white-space: pre; animation: word .45s ease-out both; }
+    @keyframes word { from { opacity: 0; transform: translateY(6px); } }
+    @media (prefers-reduced-motion: reduce) { .word { animation: none; } }
     .ok { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
     .bad { background: transparent; border-color: var(--alert); color: var(--alert); }
     button:hover { filter: brightness(1.08); }
@@ -97,9 +101,20 @@
     return { svg, label, setFraction };
   }
 
-  /** Cartão com uma frase de apoio. */
+  /** Cartão com uma frase de apoio, que aparece palavra por palavra. */
   function messageCard() {
-    return el('p', 'msg', D.nextMessage());
+    const card = el('p', 'msg');
+    setWords(card, D.nextMessage());
+    return card;
+  }
+
+  function setWords(target, text) {
+    target.dataset.text = text;
+    target.replaceChildren(...text.split(' ').flatMap((word, i) => {
+      const span = el('span', 'word', word);
+      span.style.animationDelay = `${250 + i * 70}ms`;
+      return [span, ' '];
+    }));
   }
 
   function applyTheme(state) {
@@ -189,7 +204,7 @@
     const no = el('button', 'bad', 'Estou procrastinando');
     yes.addEventListener('click', async () => {
       await save(D.finished(await load(), site.id, Date.now()));
-      record((stats, date) => D.addAnswer(stats, date, 'finished'));
+      record((stats, date) => D.addAnswer(stats, date, 'finished', site.id));
       lastTick = Date.now();
       mode = 'ignore';
       unmount();
@@ -197,7 +212,7 @@
     no.addEventListener('click', async () => {
       const state = D.procrastinating(await load(), Date.now());
       await save(state);
-      record((stats, date) => D.addAnswer(stats, date, 'procrastinating'));
+      record((stats, date) => D.addAnswer(stats, date, 'procrastinating', site.id));
       showBlocked(state.blockedUntil);
     });
     mount([
@@ -211,7 +226,7 @@
     mode = 'prompt';
   }
 
-  function showBlocked(until, focus = false) {
+  function showBlocked(until, focus = false, total = 0, step = '') {
     blockedUntil = until;
     if (mode === 'blocked' && host && blockedFocus === focus) return;
     blockedFocus = focus; // já na tela; o relógio lê blockedUntil atualizado
@@ -221,6 +236,7 @@
     mount([
       el('h1', null, focus ? 'Foco do Pomodoro' : `Pausa de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`),
       counter.svg,
+      ...(step ? [el('p', 'step', 'Seu primeiro passo: ' + step)] : []),
       message,
     ]);
     ringEl = counter; // depois do mount(), que zera o estado anterior
@@ -229,7 +245,7 @@
     messageTimer = setInterval(() => {
       message.style.opacity = '0';
       setTimeout(() => {
-        message.textContent = D.nextMessage(message.textContent);
+        setWords(message, D.nextMessage(message.dataset.text));
         message.style.opacity = '1';
       }, 350);
     }, 9000);
@@ -237,7 +253,7 @@
       const left = blockedUntil - Date.now();
       if (left <= 0) { check(); return; }
       countdownEl.textContent = D.formatRemaining(left);
-      ringEl.setFraction(left / ((focus ? D.PHASES.focus.minutes : minutes) * 60000));
+      ringEl.setFraction(left / (focus ? total : minutes * 60000));
     };
     update();
     ticker = setInterval(update, 250);
@@ -250,9 +266,9 @@
     const d = D.decide(state, site.id, Date.now());
     // A próxima fase do Pomodoro muda o que vale nesta aba.
     clearTimeout(phaseTimer);
-    const pomodoro = D.pomodoroAt(state.pomodoroStartedAt, Date.now());
+    const pomodoro = D.pomodoroAt(state.pomodoroStartedAt, Date.now(), state.pomodoroRun);
     if (pomodoro) phaseTimer = setTimeout(check, pomodoro.endsAt - Date.now() + 500);
-    if (d.type === 'blocked') return showBlocked(d.until, d.focus);
+    if (d.type === 'blocked') return showBlocked(d.until, d.focus, d.total, state.plan.step);
     if (d.type === 'prompt') { if (mode !== 'prompt') showPrompt(); return; }
     mode = 'ignore';
     unmount();

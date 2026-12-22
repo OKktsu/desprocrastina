@@ -68,7 +68,7 @@ test('estatísticas: soma por dia e site, ranking e descarte do que é antigo', 
   let stats = S.addUsage({ '2025-01-01': { usage: { x: 1 } } }, new Date(2026, 0, 9, 23), 'tiktok', 5 * MIN);
   stats = S.addUsage(stats, today, 'tiktok', MIN);
   stats = S.addUsage(stats, today, 'instagram', 10 * MIN);
-  stats = S.addAnswer(stats, today, 'procrastinating');
+  stats = S.addAnswer(stats, today, 'procrastinating', 'tiktok');
   assert.equal(stats['2025-01-01'], undefined);
 
   const week = S.summarize(stats, today, 7);
@@ -76,6 +76,9 @@ test('estatísticas: soma por dia e site, ranking e descarte do que é antigo', 
   assert.equal(week.perDay.length, 7);
   assert.deepEqual(week.ranking.map((r) => r.site), ['instagram', 'tiktok']);
   assert.equal(week.procrastinating, 1);
+  assert.equal(week.ranking[1].procrastinating, 1);
+  assert.equal(week.previousTotal, null);
+  assert.equal(S.summarize(stats, today, 1).previousTotal, 5 * MIN);
   assert.equal(S.summarize(stats, today, 1).total, 11 * MIN);
   assert.equal(S.formatDuration(125 * MIN), '2 h 05 min');
 });
@@ -102,4 +105,12 @@ test('pomodoro: foco bloqueia, pausa libera, ciclo termina sozinho', () => {
   assert.equal(E.decide(s, 'tiktok', NOW + 131 * MIN).type, 'prompt');
   assert.equal(E.decide(s, 'youtube', NOW + MIN).type, 'ignore'); // não monitorado
   assert.equal(P.pomodoroAt(NOW, NOW + 115 * MIN).phase.id, 'longBreak');
+});
+
+test('pomodoro com tempos escolhidos e só 5 minutos', () => {
+  assert.equal(P.pomodoroAt(NOW, NOW + 4 * MIN, P.QUICK_CONFIG).phase.id, 'focus');
+  assert.equal(P.pomodoroAt(NOW, NOW + 5 * MIN, P.QUICK_CONFIG), null);
+  const s = E.normalize({ pomodoroStartedAt: NOW, pomodoroRun: { focus: 50, shortBreak: 10, longBreak: 20, rounds: 2 } });
+  assert.equal(E.decide(s, 'tiktok', NOW + MIN).total, 50 * MIN);
+  assert.equal(E.decide(s, 'tiktok', NOW + 55 * MIN).type, 'ignore');
 });

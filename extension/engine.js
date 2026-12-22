@@ -25,6 +25,8 @@
       customSites: Array.isArray(raw.customSites) ? raw.customSites : [],
       blockedUntil: Number(raw.blockedUntil) || 0,
       pomodoroStartedAt: Number(raw.pomodoroStartedAt) || 0,
+      pomodoroRun: raw.pomodoroRun || null,
+      plan: Object.assign({ task: '', step: '', when: '' }, raw.plan || {}),
       allowedUntil: Object.assign({}, raw.allowedUntil || {}),
     };
   }
@@ -33,9 +35,9 @@
   function decide(state, siteId, now) {
     if (!state.enabled[siteId]) return { type: 'ignore' };
     // Pomodoro: no foco bloqueia; na pausa libera sem perguntar.
-    const pomodoro = root.Desprocrastina.pomodoroAt(state.pomodoroStartedAt, now);
+    const pomodoro = root.Desprocrastina.pomodoroAt(state.pomodoroStartedAt, now, state.pomodoroRun);
     if (pomodoro && pomodoro.phase.id === 'focus') {
-      return { type: 'blocked', until: pomodoro.endsAt, remainingMs: pomodoro.endsAt - now, focus: true };
+      return { type: 'blocked', until: pomodoro.endsAt, remainingMs: pomodoro.endsAt - now, focus: true, total: pomodoro.minutes * MIN };
     }
     if (now < state.blockedUntil) {
       return { type: 'blocked', until: state.blockedUntil, remainingMs: state.blockedUntil - now };

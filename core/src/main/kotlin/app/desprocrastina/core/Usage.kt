@@ -16,6 +16,9 @@ data class DayStats(
     val covered: Map<String, Long> = emptyMap(),
     val finished: Int = 0,
     val procrastinating: Int = 0,
+    /** As mesmas respostas, separadas por app. */
+    val finishedBy: Map<String, Int> = emptyMap(),
+    val procrastinatingBy: Map<String, Int> = emptyMap(),
 ) {
     fun netUsage(pkg: String) = ((usage[pkg] ?: 0L) - (covered[pkg] ?: 0L)).coerceAtLeast(0L)
 }
@@ -70,33 +73,45 @@ fun DayStats.withUsage(computed: Map<String, Long>): DayStats = copy(
     usage = (usage.keys + computed.keys).associateWith { maxOf(usage[it] ?: 0L, computed[it] ?: 0L) },
 )
 
+data class AppRow(val label: String, val ms: Long, val finished: Int, val procrastinating: Int)
+
 data class Report(
     val total: Long,
+    /** Total do período imediatamente anterior, ou null se não há nada registrado nele. */
+    val previousTotal: Long?,
     /** Um item por dia do período, do mais antigo até hoje. */
     val perDay: List<Pair<LocalDate, Long>>,
     /** Do que mais consumiu tempo para o que menos. */
-    val ranking: List<Pair<String, Long>>,
+    val ranking: List<AppRow>,
     val finished: Int,
     val procrastinating: Int,
 )
 
 fun summarize(days: Map<LocalDate, DayStats>, today: LocalDate, length: Int, labelOf: (String) -> String): Report {
     val dates = (length - 1 downTo 0).map { today.minusDays(it.toLong()) }
-    val byLabel = mutableMapOf<String, Long>()
+    val time = mutableMapOf<String, Long>()
+    val finished = mutableMapOf<String, Int>()
+    val procrastinating = mutableMapOf<String, Int>()
     val perDay = dates.map { date ->
         val stats = days[date] ?: DayStats()
         var sum = 0L
         for (pkg in stats.usage.keys) {
             val ms = stats.netUsage(pkg)
-            if (ms > 0) byLabel.merge(labelOf(pkg), ms, Long::plus)
+            if (ms > 0) time.merge(labelOf(pkg), ms, Long::plus)
             sum += ms
         }
+        stats.finishedBy.forEach { (pkg, n) -> finished.merge(labelOf(pkg), n, Int::plus) }
+        stats.procrastinatingBy.forEach { (pkg, n) -> procrastinating.merge(labelOf(pkg), n, Int::plus) }
         date to sum
     }
+    val before = dates.mapNotNull { days[it.minusDays(length.toLong())] }
     return Report(
         total = perDay.sumOf { it.second },
+        previousTotal = if (before.isEmpty()) null else before.sumOf { d -> d.usage.keys.sumOf(d::netUsage) },
         perDay = perDay,
-        ranking = byLabel.entries.sortedByDescending { it.value }.map { it.key to it.value },
+        ranking = (time.keys + finished.keys + procrastinating.keys)
+            .map { AppRow(it, time[it] ?: 0L, finished[it] ?: 0, procrastinating[it] ?: 0) }
+            .sortedWith(compareByDescending<AppRow> { it.ms }.thenByDescending { it.finished + it.procrastinating }),
         finished = dates.sumOf { days[it]?.finished ?: 0 },
         procrastinating = dates.sumOf { days[it]?.procrastinating ?: 0 },
     )

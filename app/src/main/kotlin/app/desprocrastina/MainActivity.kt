@@ -74,7 +74,9 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = theme.colorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
                     var tab by rememberSaveable { mutableStateOf(0) }
-                    Column(Modifier.safeDrawingPadding()) {
+                    var focus by rememberSaveable { mutableStateOf(false) }
+                    if (focus) FocusScreen { focus = false }
+                    else Column(Modifier.safeDrawingPadding()) {
                         TabRow(selectedTabIndex = tab) {
                             listOf("Início", "Painel", "Ajuda").forEachIndexed { i, name ->
                                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name) })
@@ -83,7 +85,7 @@ class MainActivity : ComponentActivity() {
                         when (tab) {
                             0 -> Home(theme) { theme = it; prefs.themeId = it.id }
                             1 -> Dashboard(theme.chipRadius)
-                            else -> Help()
+                            else -> Help { focus = true }
                         }
                     }
                 }

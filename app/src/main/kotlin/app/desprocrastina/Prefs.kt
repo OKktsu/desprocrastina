@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import app.desprocrastina.core.GuardEngine
 import app.desprocrastina.core.GuardStore
 import app.desprocrastina.core.KNOWN_APPS
+import app.desprocrastina.core.PomodoroConfig
 
 /** Configuração e estado persistidos em SharedPreferences. */
 class Prefs(context: Context) : GuardStore {
@@ -37,6 +38,26 @@ class Prefs(context: Context) : GuardStore {
         sp.registerOnSharedPreferenceChangeListener(listener)
         return listener
     }
+
+    /** Tempos que a pessoa escolheu na tela de ajuda. */
+    var chosenConfig: PomodoroConfig
+        get() = PomodoroConfig.decode(sp.getString("pomodoro_chosen", null))
+        set(value) = sp.edit().putString("pomodoro_chosen", value.encode()).apply()
+
+    /** Tempos do ciclo em andamento (o "só 5 minutos" não muda os escolhidos). */
+    override var pomodoroConfig: PomodoroConfig
+        get() = PomodoroConfig.decode(sp.getString("pomodoro_run", null))
+        set(value) = sp.edit().putString("pomodoro_run", value.encode()).apply()
+
+    var planTask: String
+        get() = sp.getString("plan_task", "").orEmpty()
+        set(value) = sp.edit().putString("plan_task", value).apply()
+    var planStep: String
+        get() = sp.getString("plan_step", "").orEmpty()
+        set(value) = sp.edit().putString("plan_step", value).apply()
+    var planWhen: String
+        get() = sp.getString("plan_when", "").orEmpty()
+        set(value) = sp.edit().putString("plan_when", value).apply()
 
     override var blockedUntil: Long
         get() = sp.getLong(KEY_BLOCKED_UNTIL, 0L)

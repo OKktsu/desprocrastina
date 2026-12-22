@@ -23,8 +23,10 @@ class StatsStore(context: Context) {
             .associateWith(::read)
     }
 
-    fun recordAnswer(finished: Boolean) = update(LocalDate.now()) {
-        if (finished) it.copy(finished = it.finished + 1) else it.copy(procrastinating = it.procrastinating + 1)
+    fun recordAnswer(pkg: String, finished: Boolean) = update(LocalDate.now()) {
+        fun Map<String, Int>.plusOne() = this + (pkg to (this[pkg] ?: 0) + 1)
+        if (finished) it.copy(finished = it.finished + 1, finishedBy = it.finishedBy.plusOne())
+        else it.copy(procrastinating = it.procrastinating + 1, procrastinatingBy = it.procrastinatingBy.plusOne())
     }
 
     fun recordCovered(pkg: String, ms: Long) = update(LocalDate.now()) {
@@ -73,6 +75,8 @@ class StatsStore(context: Context) {
             .put("covered", JSONObject(s.covered))
             .put("finished", s.finished)
             .put("procrastinating", s.procrastinating)
+            .put("finishedBy", JSONObject(s.finishedBy))
+            .put("procrastinatingBy", JSONObject(s.procrastinatingBy))
         sp.edit().putString(day.toString(), json.toString()).apply()
     }
 
@@ -82,7 +86,11 @@ class StatsStore(context: Context) {
             val o = json.optJSONObject(name) ?: return emptyMap()
             return o.keys().asSequence().associateWith { o.getLong(it) }
         }
-        return DayStats(map("usage"), map("covered"), json.optInt("finished"), json.optInt("procrastinating"))
+        fun counts(name: String) = map(name).mapValues { it.value.toInt() }
+        return DayStats(
+            map("usage"), map("covered"), json.optInt("finished"), json.optInt("procrastinating"),
+            counts("finishedBy"), counts("procrastinatingBy"),
+        )
     }
 
     private companion object {

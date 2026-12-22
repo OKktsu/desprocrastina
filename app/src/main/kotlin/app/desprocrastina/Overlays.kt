@@ -8,12 +8,16 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import app.desprocrastina.core.Theme
 import app.desprocrastina.core.nextMessage
 
@@ -89,8 +93,37 @@ private fun LinearLayout.animateIn() {
     }
 }
 
+/** Mostra a frase palavra por palavra. */
+private fun TextView.revealWords(phrase: String) {
+    (tag as? ValueAnimator)?.cancel()
+    if (!ValueAnimator.areAnimatorsEnabled()) {
+        text = phrase
+        return
+    }
+    val words = Regex("\\S+").findAll(phrase).map { it.range }.toList()
+    val base = currentTextColor
+    fun frame(progress: Float) {
+        text = SpannableString(phrase).apply {
+            words.forEachIndexed { i, range ->
+                val alpha = ((progress - i) / 2f).coerceIn(0f, 1f)
+                val faded = ColorUtils.setAlphaComponent(base, (alpha * 255).toInt())
+                setSpan(ForegroundColorSpan(faded), range.first, range.last + 1, 0)
+            }
+        }
+    }
+    frame(0f)
+    tag = ValueAnimator.ofFloat(0f, words.size + 2f).apply {
+        duration = 90L * words.size + 300
+        startDelay = 200
+        interpolator = LinearInterpolator()
+        addUpdateListener { frame(it.animatedValue as Float) }
+        start()
+    }
+}
+
 /** Frase de apoio num cartão. */
-private fun Context.messageCard(theme: Theme) = label(theme, nextMessage(), 15f, theme.text).apply {
+private fun Context.messageCard(theme: Theme) = label(theme, "", 15f, theme.text).apply {
+    revealWords(nextMessage())
     background = GradientDrawable().apply {
         setColor(color(theme.surface))
         cornerRadius = px(theme.buttonRadius.coerceAtMost(20)).toFloat()
@@ -100,18 +133,8 @@ private fun Context.messageCard(theme: Theme) = label(theme, nextMessage(), 15f,
         .apply { topMargin = px(8); bottomMargin = px(8) }
 }
 
-/** Troca a frase com um esmaecer. */
-fun TextView.showNextMessage() {
-    val next = nextMessage(text.toString())
-    if (!ValueAnimator.areAnimatorsEnabled()) {
-        text = next
-        return
-    }
-    animate().alpha(0f).setStartDelay(0).setDuration(250).withEndAction {
-        text = next
-        animate().alpha(1f).setStartDelay(0).setDuration(350).start()
-    }.start()
-}
+/** Troca a frase, de novo palavra por palavra. */
+fun TextView.showNextMessage() = revealWords(nextMessage(text.toString()))
 
 private fun Context.screen(theme: Theme) = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
@@ -164,12 +187,13 @@ fun Context.promptScreen(theme: Theme, onFinished: () -> Unit, onProcrastinating
 /** Tela de bloqueio; quem a usa atualiza o `ring` a cada segundo. */
 class BlockedScreen(val view: View, val ring: RingView, val message: TextView)
 
-fun Context.blockedScreen(theme: Theme, title: String, onHome: () -> Unit): BlockedScreen {
+fun Context.blockedScreen(theme: Theme, title: String, step: String, onHome: () -> Unit): BlockedScreen {
     val ring = RingView(this, theme, 0.05f).apply { label = "" }
     val message = messageCard(theme)
     val root = screen(theme).apply {
         addView(label(theme, title, 26f, theme.text, title = true))
         addView(ring, LinearLayout.LayoutParams(px(200), px(200)).apply { topMargin = px(16); bottomMargin = px(16) })
+        if (step.isNotBlank()) addView(label(theme, "Seu primeiro passo: $step", 16f, theme.text))
         addView(message)
         addView(button(theme, "Ir para o início", theme.primary, false, onHome))
         animateIn()

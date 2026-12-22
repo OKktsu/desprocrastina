@@ -40,8 +40,19 @@ class UsageTest {
         val report = summarize(mapOf(day to stats), day, 7) { "TikTok" }
         assertEquals(6 * min, report.total)
         assertEquals(7, report.perDay.size)
-        assertEquals(listOf("TikTok" to 6 * min), report.ranking)
+        assertEquals(listOf(AppRow("TikTok", 6 * min, 0, 0)), report.ranking)
         assertEquals(2, report.procrastinating)
+    }
+
+    @Test fun `respostas por app e comparacao com o periodo anterior`() {
+        val days = mapOf(
+            day to DayStats(mapOf("tik" to 3 * min), finished = 2, finishedBy = mapOf("tik" to 2), procrastinatingBy = mapOf("ig" to 1)),
+            day.minusDays(1) to DayStats(mapOf("tik" to 9 * min)),
+        )
+        val report = summarize(days, day, 1) { it }
+        assertEquals(9 * min, report.previousTotal)
+        assertEquals(listOf(AppRow("tik", 3 * min, 2, 0), AppRow("ig", 0, 0, 1)), report.ranking)
+        assertEquals(null, summarize(days, day, 7) { it }.previousTotal)
     }
 
     @Test fun `formata duracao`() {

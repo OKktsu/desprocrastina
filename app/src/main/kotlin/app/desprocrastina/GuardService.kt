@@ -16,7 +16,6 @@ import android.widget.Toast
 import app.desprocrastina.core.Decision
 import app.desprocrastina.core.GuardEngine
 import app.desprocrastina.core.Pomodoro
-import app.desprocrastina.core.PomodoroPhase
 import app.desprocrastina.core.themeById
 import kotlin.concurrent.thread
 
@@ -77,7 +76,7 @@ class GuardService : AccessibilityService() {
     private fun watchPomodoro() {
         handler.removeCallbacks(nextPhase)
         val now = System.currentTimeMillis()
-        val phase = Pomodoro.at(prefs.pomodoroStartedAt, now) ?: return
+        val phase = Pomodoro.at(prefs.pomodoroStartedAt, now, prefs.pomodoroConfig) ?: return
         handler.postDelayed(nextPhase, phase.endsAt - now + 500)
     }
 
@@ -111,12 +110,12 @@ class GuardService : AccessibilityService() {
             themeById(prefs.themeId),
             onFinished = {
                 engine.answerFinished(pkg)
-                stats.recordAnswer(finished = true)
+                stats.recordAnswer(pkg, finished = true)
                 removeOverlay()
             },
             onProcrastinating = {
                 val ms = engine.answerProcrastinating()
-                stats.recordAnswer(finished = false)
+                stats.recordAnswer(pkg, finished = false)
                 removeOverlay()
                 showBlocked(pkg, System.currentTimeMillis() + ms, focus = false)
             },
@@ -126,9 +125,10 @@ class GuardService : AccessibilityService() {
 
     private fun showBlocked(pkg: String, until: Long, focus: Boolean) {
         val minutes = prefs.blockMinutes
-        val total = if (focus) PomodoroPhase.FOCUS.millis else (minutes * 60_000L).coerceAtLeast(1L)
+        val phase = Pomodoro.at(prefs.pomodoroStartedAt, System.currentTimeMillis(), prefs.pomodoroConfig)
+        val total = if (focus && phase != null) phase.millis else (minutes * 60_000L).coerceAtLeast(1L)
         val title = if (focus) "Foco do Pomodoro" else "Pausa de $minutes ${if (minutes == 1) "minuto" else "minutos"}"
-        val screen = blockedScreen(themeById(prefs.themeId), title) {
+        val screen = blockedScreen(themeById(prefs.themeId), title, prefs.planStep.takeIf { focus }.orEmpty()) {
             removeOverlay()
             performGlobalAction(GLOBAL_ACTION_HOME)
         }

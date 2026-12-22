@@ -1,13 +1,15 @@
 // Mesmas frases do app Android (core/Messages.kt).
 (function (root) {
   const MESSAGES = [
-    'O começo é a parte mais difícil. Faça só os primeiros 2 minutos.',
-    'Escolha o menor passo possível e faça agora.',
-    'Feito é melhor que perfeito.',
-    'A vontade costuma chegar depois que você começa.',
+    'Os primeiros minutos são os mais pesados. Atravesse só eles.',
+    'Você está sem as redes agora. Use esse tempo para começar.',
+    'Qual é o menor passo? Abra o arquivo, escreva o título, separe o material.',
+    'Não precisa terminar. Precisa começar.',
     'Só 5 minutos na tarefa. Depois você decide se continua.',
-    'Uma coisa de cada vez.',
-    'Abrir o material da tarefa já é começar.',
+    'Vontade costuma vir depois de começar, não antes.',
+    'Começar mal é melhor que não começar.',
+    'Troque "fazer o trabalho" por uma ação que dá para ver: "escrever três linhas".',
+    'Decida agora: quando essa tela sumir, qual é a primeira coisa que você faz?',
     'Cada vez que você volta para a atividade conta.',
   ];
 

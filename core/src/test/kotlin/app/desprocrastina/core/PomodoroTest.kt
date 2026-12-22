@@ -17,4 +17,14 @@ class PomodoroTest {
         assertNull(phase(130))
         assertNull(Pomodoro.at(0, start))
     }
+
+    @Test fun `tempos escolhidos e so 5 minutos`() {
+        val quick = PomodoroConfig(5, 0, 0, 1)
+        assertEquals(PomodoroPhase.FOCUS, Pomodoro.at(start, start + 4 * min, quick)?.phase)
+        assertNull(Pomodoro.at(start, start + 5 * min, quick))
+        val custom = PomodoroConfig(50, 10, 20, 2)
+        assertEquals(PomodoroPhase.BREAK, Pomodoro.at(start, start + 55 * min, custom)?.phase)
+        assertEquals(custom, PomodoroConfig.decode(custom.encode()))
+        assertEquals(PomodoroConfig(), PomodoroConfig.decode("x"))
+    }
 }

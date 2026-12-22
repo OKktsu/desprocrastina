@@ -13,48 +13,120 @@
     ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px;
       border: 2px solid transparent; background-clip: padding-box; }
     ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
-    h1 { font-family: var(--title-font); font-size: 26px; margin: 0 0 8px; }
-    h2 { font-size: 16px; margin: 24px 0 10px; }
-    h3 { font-size: 15px; margin: 0 0 4px; }
-    p { margin: 0; }
+    h1 { font-family: var(--title-font); font-size: 28px; margin: 0 0 6px; }
+    h2 { font-size: 16px; margin: 28px 0 10px; }
+    h3 { font-size: 19px; margin: 0 0 4px; }
+    p { margin: 0 0 10px; line-height: 1.55; }
     .soft { color: var(--muted); }
-    .card { background: var(--surface); border-radius: min(var(--radius), 20px); padding: 18px; margin-bottom: 12px; }
-    .timer { text-align: center; padding: 24px; }
-    .timer svg { display: block; margin: 16px auto; max-width: 100%; }
-    .time { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; fill: var(--text); }
-    #instruction { min-height: 3em; margin-bottom: 14px; }
-    #toggle { padding: 13px 28px; border-radius: var(--radius); border: 2px solid var(--primary); cursor: pointer;
-      font: 600 16px system-ui, sans-serif; background: var(--primary); color: var(--on-primary); }
-    #toggle.stop { background: transparent; color: var(--primary); }
+    .card { background: var(--surface); border-radius: min(var(--radius), 22px); padding: 20px; margin-bottom: 12px; }
+    button.main, button.ghost { padding: 13px 22px; border-radius: var(--radius); border: 2px solid var(--primary);
+      cursor: pointer; font: 600 16px system-ui, sans-serif; background: var(--primary); color: var(--on-primary); }
+    button.ghost { background: transparent; color: var(--primary); }
+    .quick { border: 2px solid var(--primary); }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: min(var(--radius), 12px);
+      border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; }
+    .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    details summary { cursor: pointer; font-weight: 600; font-size: 16px; }
+    details[open] summary { margin-bottom: 12px; }
+    #focus { position: fixed; inset: 0; z-index: 10; background: #000; color: #F2F5F3; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center;
+      overflow: auto; --accent: #5FD39A; }
+    #focus[hidden] { display: none; }
+    #focus.rest { --accent: #8AB4FF; }
+    #phase { color: var(--accent); font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+    #time { font-size: min(26vw, 180px); font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
+    #track { width: min(420px, 80vw); height: 4px; background: #222; border-radius: 2px; }
+    #fill { display: block; height: 4px; background: var(--accent); border-radius: 2px; transition: width .5s linear; }
+    #task { font-size: 22px; max-width: 620px; margin: 0; }
+    #instruction { color: #9AA8A1; max-width: 520px; margin: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+    .actions button { padding: 10px 18px; border-radius: 24px; border: 1px solid #333; background: transparent;
+      color: #9AA8A1; cursor: pointer; }
+    .actions button:hover, .actions button:focus-visible { color: #F2F5F3; border-color: var(--accent); }
   </style>
 </head>
 <body>
-  <section class="card timer">
-    <h1>Pomodoro</h1>
-    <p class="soft" id="phase"></p>
-    <svg width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">
-      <circle cx="110" cy="110" r="104" fill="none" stroke-width="12" style="stroke: var(--line)"/>
-      <circle id="arc" cx="110" cy="110" r="104" fill="none" stroke-width="12" style="stroke: var(--primary)"
-        transform="rotate(-90 110 110)"/>
-      <text id="time" class="time" x="50%" y="50%" text-anchor="middle" dominant-baseline="central"></text>
-    </svg>
-    <p id="instruction" aria-live="polite"></p>
-    <button id="toggle"></button>
+  <h1>O começo é o mais difícil</h1>
+  <p class="soft">Você não precisa terminar agora. Só começar.</p>
+  <button class="ghost" id="reopen" hidden>Voltar para a tela de foco</button>
+
+  <section class="card quick">
+    <h3>Só 5 minutos</h3>
+    <p class="soft">Comece sem compromisso de continuar. As redes ficam bloqueadas enquanto isso.</p>
+    <button class="main" id="quick">Começar 5 minutos</button>
   </section>
 
-  <h2>Outros métodos</h2>
-  <div class="card"><h3>Regra dos 2 minutos</h3>
-    <p class="soft">Se a tarefa leva menos de 2 minutos, faça agora. Se leva mais, comece só pelos 2 primeiros.</p></div>
-  <div class="card"><h3>Só 5 minutos</h3>
-    <p class="soft">Combine consigo trabalhar 5 minutos e depois decidir se continua. O difícil é começar.</p></div>
-  <div class="card"><h3>Passos pequenos</h3>
-    <p class="soft">Quebre a tarefa até o próximo passo ficar óbvio: em vez de "fazer o relatório", "abrir o arquivo".</p></div>
+  <section class="card">
+    <h3>Planeje o começo</h3>
+    <form id="plan">
+      <label for="task-input">1. Qual é a tarefa?</label>
+      <input id="task-input" placeholder="Ex.: relatório da semana" autocomplete="off">
+      <label for="step-input">2. Qual é o primeiro passo, bem pequeno?</label>
+      <input id="step-input" placeholder="Ex.: abrir o arquivo e escrever o título" autocomplete="off" required>
+      <label for="when-input">3. Quando e onde?</label>
+      <input id="when-input" placeholder="Ex.: depois do café, na mesa" autocomplete="off">
+      <p></p>
+      <button class="main">Começar por esse passo</button>
+    </form>
+  </section>
 
-  <h2>Como parar de procrastinar</h2>
-  <div class="card"><h3>Em breve</h3><p class="soft">Vamos montar este conteúdo juntos.</p></div>
+  <section class="card">
+    <h3>Pomodoro</h3>
+    <p class="soft">Foco, pausa, foco. Escolha os tempos em minutos.</p>
+    <div class="settings">
+      <div><label for="focus-min">Foco</label><input type="number" id="focus-min" data-key="focus" min="1" max="120"></div>
+      <div><label for="short-min">Pausa curta</label><input type="number" id="short-min" data-key="shortBreak" min="1" max="60"></div>
+      <div><label for="long-min">Pausa longa</label><input type="number" id="long-min" data-key="longBreak" min="1" max="60"></div>
+      <div><label for="rounds">Ciclos</label><input type="number" id="rounds" data-key="rounds" min="1" max="8"></div>
+    </div>
+    <button class="main" id="start">Iniciar Pomodoro</button>
+  </section>
+
+  <h2>Entenda</h2>
+  <details class="card"><summary>Por que a gente adia</summary>
+    <p>Adiar quase nunca é preguiça. A pesquisa de Sirois e Pychyl descreve a procrastinação como um jeito de fugir do desconforto que a tarefa provoca: tédio, medo de errar, não saber por onde começar.</p>
+    <p>Fugir alivia na hora, e por isso o hábito se repete. A tarefa continua lá, agora com menos tempo.</p>
+    <p>O que ajuda é diminuir o desconforto do começo, não se cobrar mais.</p>
+  </details>
+  <details class="card"><summary>O começo é o pedágio</summary>
+    <p>Para muita gente, os primeiros minutos são os mais difíceis. Depois que a tarefa está aberta e em andamento, continuar costuma custar menos.</p>
+    <p>Por isso combine pouco: 5 minutos, com permissão para parar no fim. O objetivo é atravessar a entrada.</p>
+    <p>Há também uma tendência a querer retomar o que ficou pela metade. Deixar algo começado já puxa você de volta.</p>
+  </details>
+  <details class="card"><summary>Como dividir uma tarefa</summary>
+    <p>Tarefa genérica trava: "estudar", "arrumar a casa", "fazer o TCC". Você não sabe o que fazer com as mãos.</p>
+    <p>Pergunte: qual é a próxima ação que alguém conseguiria me ver fazendo? "Estudar" vira "abrir o capítulo 3 e ler a primeira página".</p>
+    <p>Se o passo ainda dá preguiça, divida de novo até caber em 2 minutos.</p>
+    <p>Escreva só os 3 próximos passos. Planejar tudo também vira adiamento.</p>
+  </details>
+  <details class="card"><summary>Planos "quando, então"</summary>
+    <p>Decida antes quando e onde vai começar: "Quando eu terminar o café, então abro o relatório na mesa".</p>
+    <p>Esse tipo de plano é bem estudado (Gollwitzer e Sheeran, 2006) e ajuda principalmente a dar a partida. Funciona quando você quer mesmo a meta.</p>
+  </details>
+  <details class="card"><summary>Outros métodos</summary>
+    <p>Regra dos 2 minutos: se leva menos de 2 minutos, faça agora.</p>
+    <p>Pior primeiro rascunho: se permita fazer mal feito na primeira versão. Corrigir é mais fácil que criar do zero.</p>
+    <p>Celular longe: deixar em outro cômodo tira a tentação da mão.</p>
+    <p>Uma aba só: feche o que não é da tarefa antes de começar.</p>
+  </details>
+
+  <div id="focus" role="dialog" aria-modal="true" aria-label="Tela de foco" hidden>
+    <div id="phase"></div>
+    <div id="time"></div>
+    <div id="track"><i id="fill"></i></div>
+    <p id="task"></p>
+    <p id="instruction" aria-live="polite"></p>
+    <div class="actions">
+      <button id="full">Tela cheia</button>
+      <button id="leave">Voltar</button>
+      <button id="stop">Encerrar</button>
+    </div>
+  </div>
 
   <script src="sites.js"></script>
   <script src="themes.js"></script>
+  <script src="messages.js"></script>
   <script src="pomodoro.js"></script>
   <script src="engine.js"></script>
   <script src="help.js"></script>

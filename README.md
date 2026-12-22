@@ -35,9 +35,15 @@ No Android é preciso permitir "Acesso ao uso". O histórico acumula a partir da
 
 ## Pomodoro e ajuda
 
-Aba "Ajuda" no app e botão "Pomodoro e ajuda" na extensão. Um ciclo tem 4 focos de 25 min, pausas de 5 e uma de 15,
-e desliga sozinho no fim. Durante o foco as redes monitoradas ficam bloqueadas; na pausa, liberadas.
-A seção "Como parar de procrastinar" ainda está vazia.
+Aba "Ajuda" no app e botão "Pomodoro e ajuda" na extensão:
+
+- **Só 5 minutos** e **Planeje o começo** (tarefa, primeiro passo, quando e onde).
+- **Pomodoro** com tempos ajustáveis (padrão: 4 focos de 25 min, pausas de 5 e uma de 15). Desliga sozinho no fim.
+- Tela de foco preta em tela cheia, com o tempo e o primeiro passo; muda de cor no descanso.
+- Textos curtos sobre por que a gente adia e como dividir uma tarefa. Fontes: Sirois e Pychyl (2013), sobre
+  procrastinação e regulação de humor; Gollwitzer e Sheeran (2006), sobre planos "quando, então".
+
+Durante o foco as redes monitoradas ficam bloqueadas; na pausa, liberadas.
 
 ## Privacidade
 

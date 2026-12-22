@@ -55,16 +55,18 @@ function notify(title, message) {
 }
 
 async function announce() {
-  const { pomodoroStartedAt } = await chrome.storage.local.get('pomodoroStartedAt');
+  const { pomodoroStartedAt, pomodoroRun } = await chrome.storage.local.get(['pomodoroStartedAt', 'pomodoroRun']);
   await chrome.alarms.clear('pomodoro');
   if (!pomodoroStartedAt) return;
-  const now = D.pomodoroAt(pomodoroStartedAt, Date.now());
+  const now = D.pomodoroAt(pomodoroStartedAt, Date.now(), pomodoroRun);
   if (!now) {
     await chrome.storage.local.set({ pomodoroStartedAt: 0 });
-    notify('Ciclo completo', `Você fechou os ${D.ROUNDS} focos. Muito bem.`);
+    const c = D.pomodoroConfig(pomodoroRun);
+    if (c.rounds === 1) notify(`${c.focus} minutos feitos`, 'O pior já passou. Quer continuar? Inicie um Pomodoro.');
+    else notify('Ciclo completo', `Você fechou os ${c.rounds} focos. Muito bem.`);
     return;
   }
-  notify(`${now.phase.title} · ${now.phase.minutes} min`, now.phase.instruction);
+  notify(`${now.phase.title} · ${now.minutes} min`, now.phase.instruction);
   await chrome.alarms.create('pomodoro', { when: now.endsAt });
 }
 

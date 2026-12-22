@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "desprocrastina",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Ao abrir uma rede social, pergunta se você terminou sua atividade. Se estiver procrastinando, bloqueia por alguns minutos.",
   "permissions": ["storage", "scripting", "alarms", "notifications"],
   "icons": { "128": "icon.png" },
