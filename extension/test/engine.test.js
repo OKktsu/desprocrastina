@@ -59,3 +59,21 @@ test('a frase de apoio nunca repete a anterior', () => {
     last = next;
   }
 });
+
+test('estatísticas: soma por dia e site, ranking e descarte do que é antigo', () => {
+  const S = require('../stats.js');
+  const today = new Date(2026, 0, 10, 12);
+  let stats = S.addUsage({ '2025-01-01': { usage: { x: 1 } } }, new Date(2026, 0, 9, 23), 'tiktok', 5 * MIN);
+  stats = S.addUsage(stats, today, 'tiktok', MIN);
+  stats = S.addUsage(stats, today, 'instagram', 10 * MIN);
+  stats = S.addAnswer(stats, today, 'procrastinating');
+  assert.equal(stats['2025-01-01'], undefined);
+
+  const week = S.summarize(stats, today, 7);
+  assert.equal(week.total, 16 * MIN);
+  assert.equal(week.perDay.length, 7);
+  assert.deepEqual(week.ranking.map((r) => r.site), ['instagram', 'tiktok']);
+  assert.equal(week.procrastinating, 1);
+  assert.equal(S.summarize(stats, today, 1).total, 11 * MIN);
+  assert.equal(S.formatDuration(125 * MIN), '2 h 05 min');
+});

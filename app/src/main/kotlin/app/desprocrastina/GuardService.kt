@@ -7,6 +7,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -14,6 +15,7 @@ import android.widget.Toast
 import app.desprocrastina.core.Decision
 import app.desprocrastina.core.GuardEngine
 import app.desprocrastina.core.themeById
+import kotlin.concurrent.thread
 
 /**
  * Detecta qual app veio pra frente (só o nome do pacote; não lê o conteúdo da tela)
@@ -28,6 +30,9 @@ class GuardService : AccessibilityService() {
     private var overlayPkg: String? = null
     private val handler = Handler(Looper.getMainLooper())
     private var tick: Runnable? = null
+    private lateinit var stats: StatsStore
+    private var shownAt = 0L
+    private var refreshedAt = 0L
 
     // Pedir o foco de áudio faz o vídeo por trás do overlay pausar.
     private val audioFocus by lazy {
@@ -40,6 +45,7 @@ class GuardService : AccessibilityService() {
     override fun onServiceConnected() {
         prefs = Prefs(this)
         engine = prefs.engine()
+        stats = StatsStore(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
     }
 
@@ -49,6 +55,7 @@ class GuardService : AccessibilityService() {
         // Barra de notificações, teclado e o próprio overlay não contam como "trocar de app".
         if (pkg == packageName || pkg == "com.android.systemui" || pkg == overlayPkg) return
         if (event.className?.toString()?.contains("InputMethod") == true) return
+        refreshStats()
 
         removeOverlay()
         handle(pkg)
@@ -60,6 +67,15 @@ class GuardService : AccessibilityService() {
             Decision.Prompt -> showPrompt(pkg)
             is Decision.Blocked -> showBlocked(pkg, System.currentTimeMillis() + d.remainingMs)
         }
+    }
+
+    /** O sistema esquece o histórico em poucos dias; guardamos mesmo sem o painel ser aberto. */
+    private fun refreshStats() {
+        val now = SystemClock.elapsedRealtime()
+        if (refreshedAt != 0L && now - refreshedAt < REFRESH_EVERY_MS) return
+        refreshedAt = now
+        val monitored = prefs.monitored
+        thread { runCatching { stats.refresh(monitored) } }
     }
 
     override fun onInterrupt() = removeOverlay()
@@ -74,10 +90,12 @@ class GuardService : AccessibilityService() {
             themeById(prefs.themeId),
             onFinished = {
                 engine.answerFinished(pkg)
+                stats.recordAnswer(finished = true)
                 removeOverlay()
             },
             onProcrastinating = {
                 val ms = engine.answerProcrastinating()
+                stats.recordAnswer(finished = false)
                 removeOverlay()
                 showBlocked(pkg, System.currentTimeMillis() + ms)
             },
@@ -127,6 +145,7 @@ class GuardService : AccessibilityService() {
             .onSuccess {
                 overlay = view
                 overlayPkg = pkg
+                shownAt = SystemClock.uptimeMillis()
                 audio.requestAudioFocus(audioFocus)
             }
             .onFailure { Toast.makeText(this, "desprocrastina: não consegui mostrar o aviso", Toast.LENGTH_LONG).show() }
@@ -135,7 +154,11 @@ class GuardService : AccessibilityService() {
     private fun removeOverlay() {
         tick?.let(handler::removeCallbacks)
         tick = null
-        if (overlay != null) audio.abandonAudioFocusRequest(audioFocus)
+        if (overlay != null) {
+            audio.abandonAudioFocusRequest(audioFocus)
+            // Tempo coberto não conta como uso do app.
+            overlayPkg?.let { stats.recordCovered(it, SystemClock.uptimeMillis() - shownAt) }
+        }
         overlay?.let { runCatching { wm.removeView(it) } }
         overlay = null
         overlayPkg = null
@@ -143,5 +166,6 @@ class GuardService : AccessibilityService() {
 
     private companion object {
         const val MESSAGE_EVERY_MS = 9_000L
+        const val REFRESH_EVERY_MS = 3 * 60 * 60_000L
     }
 }

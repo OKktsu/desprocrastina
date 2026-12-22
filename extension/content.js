@@ -146,17 +146,52 @@
     });
   }
 
+  // ---- Medição de uso ----
+  const TICK_MS = 5000;
+  const IDLE_MS = 2 * 60000;
+  let monitored = false;
+  let lastInput = Date.now();
+  let lastTick = Date.now();
+  let writing = Promise.resolve();
+
+  /** Grava em fila, para uma escrita não atropelar a outra. */
+  function record(change) {
+    writing = writing
+      .then(async () => {
+        const { stats } = await chrome.storage.local.get('stats');
+        await chrome.storage.local.set({ stats: change(stats, new Date()) });
+      })
+      .catch(() => {}); // extensão recarregada com a aba aberta
+    return writing;
+  }
+
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart']) {
+    addEventListener(type, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+  }
+
+  setInterval(() => {
+    const now = Date.now();
+    const elapsed = Math.min(now - lastTick, TICK_MS * 2);
+    lastTick = now;
+    if (!monitored || mode !== 'ignore' || document.hidden || !document.hasFocus()) return;
+    const watching = [...document.querySelectorAll('video')].some((v) => !v.paused);
+    if (watching || now - lastInput < IDLE_MS) record((stats, date) => D.addUsage(stats, date, site.id, elapsed));
+  }, TICK_MS);
+
   function showPrompt() {
     const yes = el('button', 'ok', 'Sim, terminei');
     const no = el('button', 'bad', 'Estou procrastinando');
     yes.addEventListener('click', async () => {
       await save(D.finished(await load(), site.id, Date.now()));
+      record((stats, date) => D.addAnswer(stats, date, 'finished'));
+      lastTick = Date.now();
       mode = 'ignore';
       unmount();
     });
     no.addEventListener('click', async () => {
       const state = D.procrastinating(await load(), Date.now());
       await save(state);
+      record((stats, date) => D.addAnswer(stats, date, 'procrastinating'));
       showBlocked(state.blockedUntil);
     });
     mount([
@@ -204,6 +239,7 @@
   async function check() {
     const state = await load();
     applyTheme(state);
+    monitored = !!state.enabled[site.id];
     const d = D.decide(state, site.id, Date.now());
     if (d.type === 'blocked') return showBlocked(d.until);
     if (d.type === 'prompt') { if (mode !== 'prompt') showPrompt(); return; }
@@ -214,5 +250,8 @@
   check();
   // Voltou pra esta aba (ou outra aba mudou o estado): reavalia.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  chrome.storage.onChanged.addListener(() => check());
+  // As medições mudam a cada poucos segundos e não interessam ao pop-up.
+  chrome.storage.onChanged.addListener((changes) => {
+    if (Object.keys(changes).some((k) => k !== 'stats')) check();
+  });
 })();

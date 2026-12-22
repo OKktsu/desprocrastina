@@ -45,6 +45,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.SideEffect
@@ -70,7 +73,16 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = theme.colorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
-                    Home(theme) { theme = it; prefs.themeId = it.id }
+                    var tab by rememberSaveable { mutableStateOf(0) }
+                    Column(Modifier.safeDrawingPadding()) {
+                        TabRow(selectedTabIndex = tab) {
+                            listOf("Início", "Painel").forEachIndexed { i, name ->
+                                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name) })
+                            }
+                        }
+                        if (tab == 0) Home(theme) { theme = it; prefs.themeId = it.id }
+                        else Dashboard(theme.chipRadius)
+                    }
                 }
             }
         }
@@ -114,7 +126,7 @@ private fun Home(theme: Theme, onTheme: (Theme) -> Unit) {
     }
 
     LazyColumn(
-        modifier = Modifier.safeDrawingPadding().padding(horizontal = 20.dp),
+        modifier = Modifier.padding(horizontal = 20.dp),
         contentPadding = PaddingValues(vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
